@@ -10,7 +10,7 @@ export function OperatorCaptionFeed({
 	operator: ReturnType<typeof useSessionOperatorCommits>;
 }) {
 	const commitsById = new Map(
-		operator.commits.map((commit) => [commit.commitId, commit]),
+		operator.commits.map((commit) => [commit.commitId, commit] as const),
 	);
 
 	return (

@@ -10,41 +10,62 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import appCss from "../../app/globals.css?url";
-import fontCss from "../fonts.css?url";
+import { getConvexUrl } from "../lib/env";
+
+function getConvexOrigin(): string | null {
+	try {
+		return new URL(getConvexUrl()).origin;
+	} catch {
+		return null;
+	}
+}
 
 export const Route = createRootRoute({
-	head: () => ({
-		meta: [
-			{ charSet: "utf-8" },
-			{
-				name: "viewport",
-				content: "width=device-width, initial-scale=1",
-			},
-			{ title: "Echo" },
-			{
-				name: "description",
-				content:
-					"Live captions for talks. You speak; the audience reads English, Chinese, or Japanese.",
-			},
-			{
-				name: "theme-color",
-				content: "#fafafa",
-				media: "(prefers-color-scheme: light)",
-			},
-			{
-				name: "theme-color",
-				content: "#171717",
-				media: "(prefers-color-scheme: dark)",
-			},
-			{ name: "apple-mobile-web-app-title", content: "Echo" },
-			{ name: "generator", content: "Echo" },
-		],
-		links: [
-			{ rel: "stylesheet", href: fontCss },
-			{ rel: "stylesheet", href: appCss },
-			{ rel: "manifest", href: "/manifest.json" },
-		],
-	}),
+	head: () => {
+		const convexOrigin = getConvexOrigin();
+
+		return {
+			meta: [
+				{ charSet: "utf-8" },
+				{
+					name: "viewport",
+					content: "width=device-width, initial-scale=1",
+				},
+				{ title: "Echo" },
+				{
+					name: "description",
+					content:
+						"Live captions for talks. You speak; the audience reads English, Chinese, or Japanese.",
+				},
+				{
+					name: "theme-color",
+					content: "#fafafa",
+					media: "(prefers-color-scheme: light)",
+				},
+				{
+					name: "theme-color",
+					content: "#171717",
+					media: "(prefers-color-scheme: dark)",
+				},
+				{ name: "apple-mobile-web-app-title", content: "Echo" },
+				{ name: "generator", content: "Echo" },
+			],
+			links: [
+				...(convexOrigin
+					? [
+							{
+								rel: "preconnect",
+								href: convexOrigin,
+								crossOrigin: "anonymous" as const,
+							},
+							{ rel: "dns-prefetch", href: convexOrigin },
+						]
+					: []),
+				{ rel: "stylesheet", href: appCss },
+				{ rel: "manifest", href: "/manifest.json" },
+			],
+		};
+	},
 	component: RootComponent,
 	notFoundComponent: NotFound,
 	errorComponent: DefaultError,

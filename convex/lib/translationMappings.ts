@@ -55,16 +55,73 @@ export function canonicalizeTranslationMappings(
 	return result.mappings;
 }
 
+const LETTER_OR_NUMBER_RE = /^[\p{L}\p{N}]$/u;
+
+const NO_WORD_SEPARATORS_RE =
+	/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
 function isLetterOrNumber(value: string | undefined): boolean {
-	return value !== undefined && /^[\p{L}\p{N}]$/u.test(value);
+	return value !== undefined && LETTER_OR_NUMBER_RE.test(value);
 }
 
 // These scripts commonly write words without spaces. Boundary checks would
 // make a valid phrase inside a larger sentence impossible to protect.
 function hasNoWordSeparators(value: string): boolean {
-	return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(
-		value,
-	);
+	return NO_WORD_SEPARATORS_RE.test(value);
+}
+
+type FoldedSourceIndex = {
+	characters: string[];
+	foldedText: string;
+	foldedOffsets: number[];
+	isOneToOne: boolean;
+};
+
+function buildFoldedSourceIndex(normalizedSource: string): FoldedSourceIndex {
+	const characters = Array.from(normalizedSource);
+	const foldedOffsets: number[] = [];
+	let foldedText = "";
+	let isOneToOne = true;
+
+	for (let index = 0; index < characters.length; index += 1) {
+		foldedOffsets.push(foldedText.length);
+		const foldedChar = folded(characters[index] ?? "");
+
+		if (foldedChar.length !== 1) isOneToOne = false;
+		foldedText += foldedChar;
+	}
+
+	foldedOffsets.push(foldedText.length);
+
+	return { characters, foldedText, foldedOffsets, isOneToOne };
+}
+
+function findCodePointAtFoldedOffset(
+	index: FoldedSourceIndex,
+	offset: number,
+): number {
+	if (index.isOneToOne) {
+		return offset >= 0 && offset <= index.characters.length ? offset : -1;
+	}
+
+	const offsets = index.foldedOffsets;
+	let low = 0;
+	let high = offsets.length - 1;
+
+	while (low <= high) {
+		const mid = (low + high) >>> 1;
+		const value = offsets[mid] ?? -1;
+
+		if (value === offset) return mid;
+
+		if (value < offset) {
+			low = mid + 1;
+		} else {
+			high = mid - 1;
+		}
+	}
+
+	return -1;
 }
 
 type Candidate = {
@@ -76,31 +133,44 @@ type Candidate = {
 };
 
 function findCandidates(
-	text: string[],
+	sourceIndex: FoldedSourceIndex,
 	mapping: TranslationMapping,
 	mappingIndex: number,
 ): Candidate[] {
-	const term = Array.from(mapping.term);
-
-	if (term.length === 0) return [];
 	const foldedTerm = folded(mapping.term);
+
+	if (foldedTerm.length === 0) return [];
+	const foldedSource = sourceIndex.foldedText;
+
+	if (foldedTerm.length > foldedSource.length) return [];
+
+	const termLength = Array.from(mapping.term).length;
 	const boundaryBased = !hasNoWordSeparators(mapping.term);
 	const candidates: Candidate[] = [];
+	const maxStart = foldedSource.length - foldedTerm.length;
+	let searchFrom = 0;
 
-	for (let start = 0; start < text.length; start += 1) {
-		let foldedCandidate = "";
-		let end = start;
+	while (searchFrom <= maxStart) {
+		const matchOffset = foldedSource.indexOf(foldedTerm, searchFrom);
 
-		while (end < text.length && foldedCandidate.length < foldedTerm.length) {
-			foldedCandidate += folded(text[end] ?? "");
-			end += 1;
-		}
+		if (matchOffset === -1) break;
+		searchFrom = matchOffset + 1;
 
-		if (foldedCandidate !== foldedTerm) continue;
+		const start = findCodePointAtFoldedOffset(sourceIndex, matchOffset);
+
+		if (start === -1) continue;
+
+		const end = findCodePointAtFoldedOffset(
+			sourceIndex,
+			matchOffset + foldedTerm.length,
+		);
+
+		if (end === -1) continue;
 
 		if (
 			boundaryBased &&
-			(isLetterOrNumber(text[start - 1]) || isLetterOrNumber(text[end]))
+			(isLetterOrNumber(sourceIndex.characters[start - 1]) ||
+				isLetterOrNumber(sourceIndex.characters[end]))
 		) {
 			continue;
 		}
@@ -108,7 +178,7 @@ function findCandidates(
 		candidates.push({
 			start,
 			end,
-			termLength: term.length,
+			termLength,
 			mappingIndex,
 			mapping,
 		});
@@ -122,12 +192,27 @@ function overlaps(left: Candidate, right: Candidate): boolean {
 }
 
 function selectMatches(
-	text: string[],
+	sourceIndex: FoldedSourceIndex,
 	mappings: ReadonlyArray<TranslationMapping>,
 ): Candidate[] {
-	const candidates = mappings.flatMap((mapping, mappingIndex) =>
-		findCandidates(text, mapping, mappingIndex),
-	);
+	const candidates: Candidate[] = [];
+
+	for (
+		let mappingIndex = 0;
+		mappingIndex < mappings.length;
+		mappingIndex += 1
+	) {
+		const mapping = mappings[mappingIndex];
+
+		if (!mapping) continue;
+		const found = findCandidates(sourceIndex, mapping, mappingIndex);
+
+		for (const candidate of found) {
+			candidates.push(candidate);
+		}
+	}
+
+	if (candidates.length <= 1) return candidates;
 
 	// Longest-first gives an overlapping span ownership of the source text.
 	// Start and mapping order make equal-length choices deterministic.
@@ -156,17 +241,44 @@ export function translationDocuments(
 	targetLanguages: ReadonlyArray<string>,
 ): TranslationDocument[] {
 	const normalizedSource = sourceText.normalize("NFC");
-	const sourceCharacters = Array.from(normalizedSource);
+
+	if (mappings.length === 0) {
+		return targetLanguages.map((rawTargetLanguage) => ({
+			targetLanguage: normalizeLanguageCode(rawTargetLanguage),
+			spans: [{ kind: "text" as const, text: normalizedSource }],
+			fixedSpans: [],
+		}));
+	}
+
+	const mappingsByLanguage = new Map<string, TranslationMapping[]>();
+
+	for (const mapping of mappings) {
+		const normalizedLanguage = normalizeLanguageCode(mapping.targetLanguage);
+		const bucket = mappingsByLanguage.get(normalizedLanguage);
+
+		if (bucket) {
+			bucket.push(mapping);
+		} else {
+			mappingsByLanguage.set(normalizedLanguage, [mapping]);
+		}
+	}
+
+	let sourceIndex: FoldedSourceIndex | null = null;
 
 	return targetLanguages.map((rawTargetLanguage) => {
 		const targetLanguage = normalizeLanguageCode(rawTargetLanguage);
+		const targetMappings = mappingsByLanguage.get(targetLanguage);
 
-		const targetMappings = mappings.filter(
-			(mapping) =>
-				normalizeLanguageCode(mapping.targetLanguage) === targetLanguage,
-		);
+		if (!targetMappings || targetMappings.length === 0) {
+			return {
+				targetLanguage,
+				spans: [{ kind: "text" as const, text: normalizedSource }],
+				fixedSpans: [],
+			};
+		}
 
-		const matches = selectMatches(sourceCharacters, targetMappings);
+		sourceIndex ??= buildFoldedSourceIndex(normalizedSource);
+		const matches = selectMatches(sourceIndex, targetMappings);
 
 		if (matches.length === 0) {
 			return {
@@ -176,6 +288,7 @@ export function translationDocuments(
 			};
 		}
 
+		const sourceCharacters = sourceIndex.characters;
 		const spans: Array<TranslationTextSpan | FixedTranslationSpan> = [];
 		const fixedSpans: FixedTranslationSpan[] = [];
 		let previousEnd = 0;

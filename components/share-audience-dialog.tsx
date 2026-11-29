@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -62,7 +62,7 @@ export function ShareAudienceDialog({
 						</Button>
 					</div>
 					<div className="flex justify-center rounded-lg border border-border bg-background p-4">
-						<QRCodeSVG value={viewerUrl} size={180} />
+						{open ? <LazyQRCode value={viewerUrl} size={180} /> : null}
 					</div>
 				</div>
 				<DialogFooter>

@@ -6,12 +6,11 @@ import {
 	KeyRound,
 	Link2,
 	LogOut,
+	Plus,
 	Search,
 	Trash2,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { ChangePasswordForm } from "@/components/change-password-form";
-import { CreateEventForm } from "@/components/create-event-form";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { EchoWordmark } from "@/components/echo-wordmark";
 import { LiveBadge } from "@/components/live-badge";
 import {
@@ -19,7 +18,6 @@ import {
 	SessionGridSkeleton,
 } from "@/components/loading-states";
 import { OperatorChrome } from "@/components/operator-chrome";
-import { ShareAudienceDialog } from "@/components/share-audience-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
 	AlertDialog,
@@ -46,29 +44,92 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getPublicConvexError } from "@/lib/expected-errors";
 import { getCommonLanguageName } from "@/lib/languages";
+import { setCachedSessionId } from "@/lib/session-id-cache";
 import { cn } from "@/lib/utils";
 import { getViewerUrl } from "@/lib/viewer-url";
-import { useOperatorAuth } from "../src/lib/auth/operator";
+import { useOperatorSessionActions } from "../src/lib/auth/operator";
+
+const loadCreateEventForm = () =>
+	import("@/components/create-event-form").then((mod) => ({
+		default: mod.CreateEventForm,
+	}));
+
+const LazyCreateEventForm = lazy(loadCreateEventForm);
+
+const LazyChangePasswordForm = lazy(() =>
+	import("@/components/change-password-form").then((mod) => ({
+		default: mod.ChangePasswordForm,
+	})),
+);
+
+const LazyShareAudienceDialog = lazy(() =>
+	import("@/components/share-audience-dialog").then((mod) => ({
+		default: mod.ShareAudienceDialog,
+	})),
+);
+
+const sessionDateFormatter = new Intl.DateTimeFormat(undefined, {
+	month: "short",
+	day: "numeric",
+	year: "numeric",
+});
+
+const lastActivityFormatter = new Intl.DateTimeFormat(undefined, {
+	month: "short",
+	day: "numeric",
+});
 
 type DashboardSession = Doc<"sessions"> & { isLive: boolean };
 
 function formatSessionDate(timestamp: number | undefined) {
 	if (!timestamp) return null;
 
-	return new Date(timestamp).toLocaleDateString(undefined, {
-		month: "short",
-		day: "numeric",
-		year: "numeric",
-	});
+	return sessionDateFormatter.format(timestamp);
 }
 
 function formatLastActivity(timestamp: number | undefined) {
 	if (!timestamp) return null;
 
-	return `Active ${new Date(timestamp).toLocaleDateString(undefined, {
-		month: "short",
-		day: "numeric",
-	})}`;
+	return `Active ${lastActivityFormatter.format(timestamp)}`;
+}
+
+function CreateEventLauncher({
+	triggerVariant = "primary",
+	onCreated,
+}: {
+	triggerVariant?: "primary" | "outline";
+	onCreated: (slug: string) => void;
+}) {
+	const [mounted, setMounted] = useState(false);
+
+	const triggerButton = (
+		<Button
+			variant={triggerVariant === "outline" ? "outline" : undefined}
+			className={
+				triggerVariant === "primary"
+					? "bg-echo-live text-echo-live-foreground hover:bg-echo-live/90"
+					: undefined
+			}
+			onPointerEnter={() => void loadCreateEventForm()}
+			onFocus={() => void loadCreateEventForm()}
+			onClick={() => setMounted(true)}
+		>
+			<Plus className="size-4" />
+			New event
+		</Button>
+	);
+
+	if (!mounted) return triggerButton;
+
+	return (
+		<Suspense fallback={triggerButton}>
+			<LazyCreateEventForm
+				triggerVariant={triggerVariant}
+				defaultOpen
+				onCreated={onCreated}
+			/>
+		</Suspense>
+	);
 }
 
 function formatLanguages(codes: string[]) {
@@ -200,6 +261,8 @@ function LiveLaunchpad({
 	session: DashboardSession;
 	actions: ReactNode;
 }) {
+	const cacheSession = () => setCachedSessionId(session.slug, session._id);
+
 	return (
 		<article className="flex flex-col gap-6 rounded-2xl bg-echo-live/8 p-6 ring-2 ring-echo-live/40 dark:bg-echo-live/15">
 			<div className="space-y-2">
@@ -215,7 +278,13 @@ function LiveLaunchpad({
 					size="lg"
 					className="bg-echo-live text-echo-live-foreground hover:bg-echo-live/90 sm:min-w-56"
 					render={
-						<Link to="/broadcast/$slug" params={{ slug: session.slug }} />
+						<Link
+							to="/broadcast/$slug"
+							params={{ slug: session.slug }}
+							onPointerEnter={cacheSession}
+							onFocus={cacheSession}
+							onClick={cacheSession}
+						/>
 					}
 				>
 					Continue
@@ -233,12 +302,17 @@ function IdleSessionRow({
 	session: DashboardSession;
 	actions: ReactNode;
 }) {
+	const cacheSession = () => setCachedSessionId(session.slug, session._id);
+
 	return (
 		<article className="flex flex-col gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/8 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 			<div className="min-w-0 space-y-1">
 				<Link
 					to="/broadcast/$slug"
 					params={{ slug: session.slug }}
+					onPointerEnter={cacheSession}
+					onFocus={cacheSession}
+					onClick={cacheSession}
 					className="block truncate font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
 				>
 					{session.title}
@@ -252,7 +326,13 @@ function IdleSessionRow({
 					size="sm"
 					variant="secondary"
 					render={
-						<Link to="/broadcast/$slug" params={{ slug: session.slug }} />
+						<Link
+							to="/broadcast/$slug"
+							params={{ slug: session.slug }}
+							onPointerEnter={cacheSession}
+							onFocus={cacheSession}
+							onClick={cacheSession}
+						/>
 					}
 				>
 					Open
@@ -264,7 +344,7 @@ function IdleSessionRow({
 }
 
 export function Dashboard() {
-	const { changePassword, signOut } = useOperatorAuth();
+	const { changePassword, signOut } = useOperatorSessionActions();
 	const [passwordOpen, setPasswordOpen] = useState(false);
 	const sessions = useQuery(api.sessions.listMine);
 	const deleteSession = useMutation(api.sessions.deleteSession);
@@ -290,13 +370,21 @@ export function Dashboard() {
 	};
 
 	const sortedSessions = sessions ? sortSessions(sessions) : undefined;
+	const liveSessions: DashboardSession[] = [];
+	const idleSessions: DashboardSession[] = [];
 
-	const filteredSessions = sortedSessions?.filter((s) =>
-		matchesQuery(s, searchQuery),
-	);
+	if (sortedSessions) {
+		for (const session of sortedSessions) {
+			if (!matchesQuery(session, searchQuery)) continue;
 
-	const liveSessions = filteredSessions?.filter((s) => s.isLive) ?? [];
-	const idleSessions = filteredSessions?.filter((s) => !s.isLive) ?? [];
+			if (session.isLive) {
+				liveSessions.push(session);
+			} else {
+				idleSessions.push(session);
+			}
+		}
+	}
+
 	const isLaunchpad = liveSessions.length > 0;
 	const primaryLive = liveSessions[0];
 	const otherLive = liveSessions.slice(1);
@@ -349,13 +437,17 @@ export function Dashboard() {
 									<DialogHeader>
 										<DialogTitle>Change password</DialogTitle>
 									</DialogHeader>
-									<ChangePasswordForm
-										onChangePassword={changePassword}
-										onDone={() => {
-											setPasswordOpen(false);
-											toast.success("Password updated");
-										}}
-									/>
+									{passwordOpen ? (
+										<Suspense fallback={null}>
+											<LazyChangePasswordForm
+												onChangePassword={changePassword}
+												onDone={() => {
+													setPasswordOpen(false);
+													toast.success("Password updated");
+												}}
+											/>
+										</Suspense>
+									) : null}
 								</DialogContent>
 							</Dialog>
 							<Button
@@ -374,14 +466,14 @@ export function Dashboard() {
 							<SessionGridSkeleton />
 						) : sessions === null ? null : sessions.length === 0 ? (
 							<DashboardEmptyState>
-								<CreateEventForm onCreated={showShare} />
+								<CreateEventLauncher onCreated={showShare} />
 							</DashboardEmptyState>
 						) : (
 							<>
 								{isLaunchpad && primaryLive ? (
 									<div className="space-y-4">
 										<div className="flex items-center justify-end">
-											<CreateEventForm
+											<CreateEventLauncher
 												triggerVariant="outline"
 												onCreated={showShare}
 											/>
@@ -401,7 +493,7 @@ export function Dashboard() {
 								) : (
 									<div className="flex items-center justify-between gap-4">
 										<h2 className="text-title">Events</h2>
-										<CreateEventForm onCreated={showShare} />
+										<CreateEventLauncher onCreated={showShare} />
 									</div>
 								)}
 
@@ -462,18 +554,20 @@ export function Dashboard() {
 				</div>
 
 				{createdSlug ? (
-					<ShareAudienceDialog
-						slug={createdSlug}
-						open={shareOpen}
-						onOpenChange={setShareOpen}
-						onContinue={() => {
-							setShareOpen(false);
-							void navigate({
-								to: "/broadcast/$slug",
-								params: { slug: createdSlug },
-							});
-						}}
-					/>
+					<Suspense fallback={null}>
+						<LazyShareAudienceDialog
+							slug={createdSlug}
+							open={shareOpen}
+							onOpenChange={setShareOpen}
+							onContinue={() => {
+								setShareOpen(false);
+								void navigate({
+									to: "/broadcast/$slug",
+									params: { slug: createdSlug },
+								});
+							}}
+						/>
+					</Suspense>
 				) : null}
 
 				<AlertDialog

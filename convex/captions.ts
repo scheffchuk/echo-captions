@@ -182,13 +182,31 @@ export const getTargetForAction = internalQuery({
 });
 
 export const translateTarget = internalAction({
-	args: { targetId: v.id("acceptedCommitTargets") },
+	args: {
+		targetId: v.id("acceptedCommitTargets"),
+		targetLanguage: v.optional(v.string()),
+		sourceText: v.optional(v.string()),
+		sourceLanguage: v.optional(v.string()),
+		mappings: v.optional(v.array(translationMappingValidator)),
+	},
 	returns: targetTranslationResultValidator,
 	handler: async (ctx, args): Promise<TargetCompletion> => {
-		const target = await ctx.runQuery(
-			internal.captions.getTargetForAction,
-			args,
-		);
+		const target =
+			args.targetLanguage !== undefined &&
+			args.sourceText !== undefined &&
+			args.sourceLanguage !== undefined &&
+			args.mappings !== undefined
+				? {
+						targetId: args.targetId,
+						targetLanguage: args.targetLanguage,
+						sourceText: args.sourceText,
+						sourceLanguage: args.sourceLanguage,
+						status: "pending" as const,
+						mappings: args.mappings,
+					}
+				: await ctx.runQuery(internal.captions.getTargetForAction, {
+						targetId: args.targetId,
+					});
 
 		if (!target) {
 			return {

@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Match, Schema } from "effect";
+import { Predicate } from "effect";
 import {
 	CalendarIcon,
 	Check,
@@ -52,48 +52,50 @@ import {
 	createTranslationMappingDraft,
 	projectTranslationMappingDraft,
 	type TranslationMappingDraftIssueCode,
+	type TranslationMappingDraftRow,
 } from "@/src/lib/translationMappingDraft";
 
-const eventNameSchema = Schema.String.pipe(
-	Schema.check(Schema.isNonEmpty({ message: "Event name is required" })),
-);
+type FormValues = {
+	eventName: string;
+	eventDescription: string;
+	eventDate: Date | undefined;
+	spokenLanguages: string[];
+	audienceLanguagesExtra: string[];
+	translationMappings: TranslationMappingDraftRow[];
+};
 
-const spokenLanguagesSchema = Schema.Array(Schema.String).pipe(
-	Schema.check(
-		Schema.isMinLength(1, { message: "Add at least one spoken language" }),
-	),
-	Schema.check(
-		Schema.isMaxLength(MAX_SPOKEN_LANGUAGES, {
-			message: `At most ${MAX_SPOKEN_LANGUAGES} spoken languages`,
-		}),
-	),
-);
+function validateEventName(value: string): string | undefined {
+	return value.length === 0 ? "Event name is required" : undefined;
+}
 
-const formSchema = Schema.Struct({
-	eventName: eventNameSchema,
-	eventDescription: Schema.Trim,
-	eventDate: Schema.optional(Schema.Date),
-	spokenLanguages: spokenLanguagesSchema,
-	audienceLanguagesExtra: Schema.Array(Schema.String),
-	translationMappings: Schema.Array(
-		Schema.Struct({
-			id: Schema.String,
-			term: Schema.Trim,
-			targetLanguage: Schema.Trim,
-			translation: Schema.Trim,
-		}),
-	),
-});
+function validateSpokenLanguages(value: readonly string[]): string | undefined {
+	if (value.length < 1) return "Add at least one spoken language";
 
-const formValidator = Schema.toStandardSchemaV1(formSchema);
+	if (value.length > MAX_SPOKEN_LANGUAGES) {
+		return `At most ${MAX_SPOKEN_LANGUAGES} spoken languages`;
+	}
 
-const eventNameValidator = Schema.toStandardSchemaV1(eventNameSchema);
+	return undefined;
+}
 
-const spokenLanguagesValidator = Schema.toStandardSchemaV1(
-	spokenLanguagesSchema,
-);
+function validateCreateEventForm({
+	value,
+}: {
+	value: FormValues;
+}): SubmitError | undefined {
+	const eventNameError = validateEventName(value.eventName);
+	const spokenError = validateSpokenLanguages(value.spokenLanguages);
 
-type FormValues = Schema.Schema.Type<typeof formSchema>;
+	if (!eventNameError && !spokenError) return undefined;
+
+	const fields: Partial<Record<keyof FormValues, FormFieldMessage>> = {};
+
+	if (eventNameError) fields.eventName = eventNameError;
+
+	if (spokenError) fields.spokenLanguages = spokenError;
+
+	return { fields };
+}
 
 const DEFAULT_FORM_VALUES: FormValues = {
 	eventName: "",
@@ -107,14 +109,19 @@ const DEFAULT_FORM_VALUES: FormValues = {
 class TranslationMappingInputError extends Error {}
 
 function createSessionInput(values: FormValues) {
-	const decoded = Schema.decodeUnknownSync(formSchema)(values);
+	const trimmedMappings = values.translationMappings.map((row) => ({
+		id: row.id,
+		term: row.term.trim(),
+		targetLanguage: row.targetLanguage.trim(),
+		translation: row.translation.trim(),
+	}));
 
 	const audienceCodes = Array.from(
-		new Set([...decoded.spokenLanguages, ...decoded.audienceLanguagesExtra]),
+		new Set([...values.spokenLanguages, ...values.audienceLanguagesExtra]),
 	);
 
 	const mappingInput = projectTranslationMappingDraft(
-		createTranslationMappingDraft({ rows: decoded.translationMappings }),
+		createTranslationMappingDraft({ rows: trimmedMappings }),
 		audienceCodes,
 	);
 
@@ -124,12 +131,14 @@ function createSessionInput(values: FormValues) {
 		);
 	}
 
+	const eventDescription = values.eventDescription.trim();
+
 	return {
-		title: decoded.eventName.trim() || "Untitled",
-		description: decoded.eventDescription || undefined,
-		eventDate: decoded.eventDate?.getTime(),
-		spokenLanguages: [...decoded.spokenLanguages],
-		audienceLanguagesExtra: [...decoded.audienceLanguagesExtra],
+		title: values.eventName.trim() || "Untitled",
+		description: eventDescription || undefined,
+		eventDate: values.eventDate?.getTime(),
+		spokenLanguages: [...values.spokenLanguages],
+		audienceLanguagesExtra: [...values.audienceLanguagesExtra],
 		translationMappings: mappingInput.mappings,
 	};
 }
@@ -165,7 +174,7 @@ function useCreateEventForm(
 ) {
 	return useForm({
 		defaultValues: DEFAULT_FORM_VALUES,
-		validators: { onSubmit: formValidator },
+		validators: { onSubmit: validateCreateEventForm },
 		onSubmit: async ({ value, formApi }) => {
 			formApi.setErrorMap({ onSubmit: undefined });
 
@@ -201,13 +210,15 @@ type CreateEventFormApi = ReturnType<typeof useCreateEventForm>;
 
 type FormFieldMessage = string | { message: string };
 
-type SubmitError = { form?: FormFieldMessage } | FormFieldMessage;
+type SubmitError =
+	| {
+			form?: FormFieldMessage;
+			fields?: Partial<Record<keyof FormValues, FormFieldMessage>>;
+	  }
+	| FormFieldMessage;
 
 function validationErrorMessage(error: FormFieldMessage): string {
-	return Match.value(error).pipe(
-		Match.when(Schema.is(Schema.String), (text) => text),
-		Match.orElse((value) => value.message),
-	);
+	return Predicate.isString(error) ? error : error.message;
 }
 
 function fieldErrorMessage(
@@ -225,16 +236,17 @@ function getFormErrorMessage(
 ): string | undefined {
 	if (error === undefined) return undefined;
 
-	return Match.value(error).pipe(
-		Match.when(Schema.is(Schema.String), (text) => text),
-		Match.when(
-			Schema.is(Schema.Struct({ message: Schema.String })),
-			(value) => value.message,
-		),
-		Match.orElse((value) =>
-			value.form === undefined ? undefined : validationErrorMessage(value.form),
-		),
-	);
+	if (Predicate.isString(error)) return error;
+
+	if ("message" in error) {
+		return error.message;
+	}
+
+	if (error.form !== undefined) {
+		return validationErrorMessage(error.form);
+	}
+
+	return undefined;
 }
 
 const STEPS = [
@@ -284,9 +296,11 @@ function StepPanel({
 
 export function CreateEventForm({
 	triggerVariant = "primary",
+	defaultOpen = false,
 	onCreated,
 }: {
 	triggerVariant?: "primary" | "outline";
+	defaultOpen?: boolean;
 	onCreated: (slug: string) => void;
 }) {
 	const createSession = useMutation(api.sessions.create);
@@ -294,6 +308,7 @@ export function CreateEventForm({
 	return (
 		<CreateEventFormView
 			triggerVariant={triggerVariant}
+			defaultOpen={defaultOpen}
 			createSession={createSession}
 			onCreated={onCreated}
 		/>
@@ -302,14 +317,16 @@ export function CreateEventForm({
 
 export function CreateEventFormView({
 	triggerVariant = "primary",
+	defaultOpen = false,
 	createSession,
 	onCreated,
 }: {
 	triggerVariant?: "primary" | "outline";
+	defaultOpen?: boolean;
 	createSession: CreateSession;
 	onCreated: (slug: string) => void;
 }) {
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(defaultOpen);
 	const [currentStep, setCurrentStep] = useState(0);
 	const [direction, setDirection] = useState(1);
 
@@ -508,7 +525,7 @@ function StepEventDetails({ form }: { form: CreateEventFormApi }) {
 		<div className="space-y-4">
 			<form.Field
 				name="eventName"
-				validators={{ onSubmit: eventNameValidator }}
+				validators={{ onSubmit: ({ value }) => validateEventName(value) }}
 			>
 				{(field) => (
 					<Field>
@@ -620,7 +637,7 @@ function StepLanguages({ form }: { form: CreateEventFormApi }) {
 	return (
 		<form.Field
 			name="spokenLanguages"
-			validators={{ onSubmit: spokenLanguagesValidator }}
+			validators={{ onSubmit: ({ value }) => validateSpokenLanguages(value) }}
 		>
 			{(spokenField) => (
 				<form.Field name="audienceLanguagesExtra">

@@ -1,30 +1,22 @@
 import { ConvexError } from "convex/values";
-import { Option, Schema } from "effect";
+import { Data, Predicate } from "effect";
 import type { Id } from "@/convex/_generated/dataModel";
 
-const convexFailureDataSchema = Schema.Struct({
-	message: Schema.NonEmptyString,
-});
-
-export class BroadcastCommandConflict extends Schema.TaggedError<BroadcastCommandConflict>()(
+export class BroadcastCommandConflict extends Data.TaggedError(
 	"BroadcastCommandConflict",
-	{ message: Schema.String },
-) {}
+)<{ readonly message: string }> {}
 
-export class DisconnectTimeout extends Schema.TaggedError<DisconnectTimeout>()(
-	"DisconnectTimeout",
-	{ message: Schema.String },
-) {}
+export class DisconnectTimeout extends Data.TaggedError("DisconnectTimeout")<{
+	readonly message: string;
+}> {}
 
-export class BroadcastCommandError extends Schema.TaggedError<BroadcastCommandError>()(
+export class BroadcastCommandError extends Data.TaggedError(
 	"BroadcastCommandError",
-	{ message: Schema.String },
-) {}
+)<{ readonly message: string }> {}
 
-export class RealtimeTranscriptionError extends Schema.TaggedError<RealtimeTranscriptionError>()(
+export class RealtimeTranscriptionError extends Data.TaggedError(
 	"RealtimeTranscriptionError",
-	{ message: Schema.String },
-) {}
+)<{ readonly message: string }> {}
 
 export type BroadcastCommand =
 	| { kind: "start" }
@@ -76,15 +68,17 @@ export function toBroadcastCommandError(
 	}
 
 	if (cause instanceof ConvexError) {
-		return new BroadcastCommandError({
-			message: Option.match(
-				Schema.decodeUnknownOption(convexFailureDataSchema)(cause.data),
-				{
-					onNone: () => "Broadcast command failed",
-					onSome: ({ message }) => message,
-				},
-			),
-		});
+		const data: unknown = cause.data;
+
+		const message =
+			Predicate.isObject(data) &&
+			Predicate.hasProperty(data, "message") &&
+			Predicate.isString(data.message) &&
+			data.message.length > 0
+				? data.message
+				: "Broadcast command failed";
+
+		return new BroadcastCommandError({ message });
 	}
 
 	throw cause;

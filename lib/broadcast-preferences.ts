@@ -1,5 +1,3 @@
-import { Option, Schema } from "effect";
-
 const MIC_DEVICE_PREFIX = "echo-broadcast-mic:";
 
 export function getStoredMicDevice(slug: string): string | null {
@@ -9,11 +7,7 @@ export function getStoredMicDevice(slug: string): string | null {
 
 	if (stored === null) return null;
 
-	const decoded = Option.getOrUndefined(
-		Schema.decodeUnknownOption(Schema.NonEmptyString)(stored),
-	);
-
-	if (decoded !== undefined) return decoded;
+	if (stored.length > 0) return stored;
 	localStorage.removeItem(key);
 
 	return null;

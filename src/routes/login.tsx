@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Schema } from "effect";
+import { Predicate } from "effect";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { EchoWordmark } from "@/components/echo-wordmark";
 import { PageLoading } from "@/components/loading-states";
@@ -19,12 +19,9 @@ import {
 } from "../lib/auth/operator";
 import { getBrowserOrigin, normalizeReturnTo } from "../lib/auth/return-to";
 
-const loginSearchSchema = Schema.toStandardSchemaV1(
-	Schema.Struct({ redirect: Schema.optional(Schema.String) }),
-);
-
 export const Route = createFileRoute("/login")({
-	validateSearch: loginSearchSchema,
+	validateSearch: (search): { redirect?: string } =>
+		Predicate.isString(search.redirect) ? { redirect: search.redirect } : {},
 	component: LoginPage,
 });
 

@@ -1,4 +1,5 @@
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { CaptionColumnShell, CaptionFeed } from "@/components/caption-feed";
 import { LanguagePairPicker } from "@/components/language-pair-picker";
@@ -13,13 +14,34 @@ import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { api } from "@/convex/_generated/api";
 import { useLanguagePairPreference } from "@/hooks/use-language-pair-preference";
-import { useSessionCaptionFeed } from "@/hooks/use-session-caption-feed";
+import {
+	type PublicSessionSegment,
+	useSessionCaptionFeed,
+} from "@/hooks/use-session-caption-feed";
 import { getCommonLanguageName } from "@/lib/languages";
 import { getStoredTextSize, setStoredTextSize } from "@/lib/viewer-preferences";
 
-export function ViewerInterface({ slug }: { slug: string }) {
-	const session = useQuery(api.sessions.getBySlug, { slug });
-	const audienceLanguages: string[] = session?.audienceLanguages ?? [];
+export type PublicSessionView = NonNullable<
+	FunctionReturnType<typeof api.sessions.getBySlug>
+>;
+
+const EMPTY_LANGUAGES: string[] = [];
+
+export function ViewerInterface({
+	slug,
+	initialSession,
+	initialSegments,
+}: {
+	slug: string;
+	initialSession?: PublicSessionView | null;
+	initialSegments?: readonly PublicSessionSegment[];
+}) {
+	const liveSession = useQuery(api.sessions.getBySlug, { slug });
+	const session = liveSession !== undefined ? liveSession : initialSession;
+	const querySessionId = session?._id;
+
+	const audienceLanguages: string[] =
+		session?.audienceLanguages ?? EMPTY_LANGUAGES;
 
 	const [textScale, setTextScale] = useState(() => getStoredTextSize());
 
@@ -29,7 +51,10 @@ export function ViewerInterface({ slug }: { slug: string }) {
 		"viewer",
 	);
 
-	const { feedItems, status } = useSessionCaptionFeed(session?._id);
+	const { feedItems, status } = useSessionCaptionFeed(
+		querySessionId,
+		initialSegments,
+	);
 
 	const isDual =
 		languagePair !== null &&

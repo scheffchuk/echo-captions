@@ -1,5 +1,6 @@
 import { Check, Copy, Link2, QrCode } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { useState } from "react";
+import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import {
 	Popover,
@@ -11,6 +12,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getViewerUrl } from "@/lib/viewer-url";
 
 export function SharePanel({ slug }: { slug: string }) {
+	const [qrOpen, setQrOpen] = useState(false);
 	const viewerUrl = getViewerUrl(slug);
 	const { state: copyState, copy } = useCopyToClipboard();
 	const copied = copyState === "copied";
@@ -48,7 +50,7 @@ export function SharePanel({ slug }: { slug: string }) {
 							<Copy className="size-4" />
 						)}
 					</Button>
-					<Popover presentation="auto">
+					<Popover presentation="auto" open={qrOpen} onOpenChange={setQrOpen}>
 						<PopoverTrigger
 							render={
 								<Button
@@ -63,7 +65,7 @@ export function SharePanel({ slug }: { slug: string }) {
 						<PopoverContent className="w-auto p-4">
 							<PopoverTitle className="sr-only">Viewer QR code</PopoverTitle>
 							<div className="flex justify-center">
-								<QRCodeSVG value={viewerUrl} size={160} />
+								{qrOpen ? <LazyQRCode value={viewerUrl} size={160} /> : null}
 							</div>
 						</PopoverContent>
 					</Popover>

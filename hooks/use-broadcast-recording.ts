@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useBroadcastAdapters } from "@/hooks/broadcast-adapters";
 import {
@@ -22,6 +22,37 @@ const emptyCoordinatorSnapshot: BroadcastCoordinatorSnapshot = {
 	rejectedCaptures: [],
 	commandResult: { waiting: false, kind: null, error: null },
 };
+
+type RecordingBindings = {
+	sessionId: Id<"sessions"> | undefined;
+	recoverableBroadcastId: Id<"broadcasts"> | null | undefined;
+	onError: ((message: string) => void) | undefined;
+	adapters: Omit<
+		Parameters<
+			ReturnType<typeof createBroadcastCoordinator>["update"]
+		>[0]["adapters"],
+		"connect"
+	> & {
+		connect: ReturnType<typeof useLiveRealtimeConnection>["connect"];
+	};
+};
+
+function applyCoordinatorBindings(
+	coordinator: ReturnType<typeof createBroadcastCoordinator>,
+	current: RecordingBindings,
+) {
+	coordinator.update({
+		...current,
+		adapters: {
+			...current.adapters,
+			connect: () =>
+				current.adapters.connect({
+					onCommit: coordinator.offerCapture,
+					onError: coordinator.handleRealtimeError,
+				}),
+		},
+	});
+}
 
 export function useBroadcastRecording({
 	sessionId,
@@ -59,64 +90,29 @@ export function useBroadcastRecording({
 		getScribeToken,
 	});
 
-	const bindings = useMemo(
-		() => ({
-			sessionId,
-			recoverableBroadcastId,
-			onError,
-			adapters: {
-				connect: realtime.connect,
-				disconnect: realtime.disconnect,
-				start: (nextSessionId: Id<"sessions">) =>
-					start({ sessionId: nextSessionId }),
-				resume: (broadcastId: Id<"broadcasts">) => resume({ broadcastId }),
-				stop,
-				abandon,
-				heartbeat: async (broadcastId: Id<"broadcasts">) => {
-					await heartbeat({ broadcastId });
-				},
-				acceptCommit: async (args: Parameters<typeof acceptCommit>[0]) => {
-					await acceptCommit(args);
-				},
-			},
-		}),
-		[
-			sessionId,
-			recoverableBroadcastId,
-			onError,
-			realtime.connect,
-			realtime.disconnect,
-			start,
-			resume,
+	const bindings: RecordingBindings = {
+		sessionId,
+		recoverableBroadcastId,
+		onError,
+		adapters: {
+			connect: realtime.connect,
+			disconnect: realtime.disconnect,
+			start: (nextSessionId: Id<"sessions">) =>
+				start({ sessionId: nextSessionId }),
+			resume: (broadcastId: Id<"broadcasts">) => resume({ broadcastId }),
 			stop,
 			abandon,
-			heartbeat,
-			acceptCommit,
-		],
-	);
+			heartbeat: async (broadcastId: Id<"broadcasts">) => {
+				await heartbeat({ broadcastId });
+			},
+			acceptCommit: async (args: Parameters<typeof acceptCommit>[0]) => {
+				await acceptCommit(args);
+			},
+		},
+	};
 
 	const bindingsRef = useRef(bindings);
 	bindingsRef.current = bindings;
-
-	const updateBindings = useCallback(
-		(
-			coordinator: ReturnType<typeof createBroadcastCoordinator>,
-			current: typeof bindings,
-		) => {
-			coordinator.update({
-				...current,
-				adapters: {
-					...current.adapters,
-					connect: () =>
-						current.adapters.connect({
-							onCommit: coordinator.offerCapture,
-							onError: coordinator.handleRealtimeError,
-						}),
-				},
-			});
-		},
-		[],
-	);
 
 	useEffect(() => {
 		const coordinator = createBroadcastCoordinator({
@@ -125,7 +121,10 @@ export function useBroadcastRecording({
 		});
 
 		coordinatorRef.current = coordinator;
-		updateBindings(coordinator, { ...bindingsRef.current, sessionId });
+		applyCoordinatorBindings(coordinator, {
+			...bindingsRef.current,
+			sessionId,
+		});
 		const onPagehide = () => coordinator.handlePagehide();
 
 		const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -144,26 +143,56 @@ export function useBroadcastRecording({
 			window.removeEventListener("beforeunload", onBeforeUnload);
 			coordinator.dispose();
 		};
-	}, [rejectedCaptureOwner, sessionId, updateBindings]);
+	}, [rejectedCaptureOwner, sessionId]);
 
 	useEffect(() => {
-		if (coordinatorRef.current)
-			updateBindings(coordinatorRef.current, bindings);
-	}, [bindings, updateBindings]);
+		if (!coordinatorRef.current) return;
 
-	const run = useCallback((command: BroadcastCommand) => {
+		applyCoordinatorBindings(coordinatorRef.current, {
+			sessionId,
+			recoverableBroadcastId,
+			onError,
+			adapters: {
+				connect: realtime.connect,
+				disconnect: realtime.disconnect,
+				start: (nextSessionId: Id<"sessions">) =>
+					start({ sessionId: nextSessionId }),
+				resume: (broadcastId: Id<"broadcasts">) => resume({ broadcastId }),
+				stop,
+				abandon,
+				heartbeat: async (broadcastId: Id<"broadcasts">) => {
+					await heartbeat({ broadcastId });
+				},
+				acceptCommit: async (args: Parameters<typeof acceptCommit>[0]) => {
+					await acceptCommit(args);
+				},
+			},
+		});
+	}, [
+		sessionId,
+		recoverableBroadcastId,
+		onError,
+		realtime.connect,
+		realtime.disconnect,
+		start,
+		resume,
+		stop,
+		abandon,
+		heartbeat,
+		acceptCommit,
+	]);
+
+	const run = (command: BroadcastCommand) => {
 		if (!coordinatorRef.current)
 			return Promise.reject(
 				new BroadcastCommandError({ message: "Broadcast is not ready" }),
 			);
 
 		return coordinatorRef.current.run(command);
-	}, []);
+	};
 
-	const clearRejectedCaptures = useCallback(
-		() => coordinatorRef.current?.clearRejectedCaptures(),
-		[],
-	);
+	const clearRejectedCaptures = () =>
+		coordinatorRef.current?.clearRejectedCaptures();
 
 	const voiceState: BroadcastVoiceState =
 		realtime.status === "connecting" || snapshot.commandResult.waiting

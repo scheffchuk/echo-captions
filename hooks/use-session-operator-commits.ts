@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useOperatorCaptionAdapters } from "@/hooks/operator-caption-adapters";
 import { getPublicConvexError } from "@/lib/expected-errors";
@@ -18,52 +18,48 @@ export function useSessionOperatorCommits(
 
 	const commits = useMemo(() => page.results.slice().reverse(), [page.results]);
 
-	const retry = useCallback(
-		async (commitId: string) => {
-			const commit = page.results.find((item) => item.commitId === commitId);
+	const serverRetryingIds = new Set<string>();
 
-			if (
-				!sessionId ||
-				!commit ||
-				commit.status !== "failed" ||
-				admissions.current.has(commitId)
-			)
-				return;
-			admissions.current.add(commitId);
+	for (const item of page.results) {
+		if (item.status === "pending" && item.segmentId !== null) {
+			serverRetryingIds.add(item.commitId);
+		}
+	}
+
+	const retry = async (commitId: string) => {
+		const commit = page.results.find((item) => item.commitId === commitId);
+
+		if (
+			!sessionId ||
+			!commit ||
+			commit.status !== "failed" ||
+			admissions.current.has(commitId)
+		)
+			return;
+		admissions.current.add(commitId);
+		setPendingAdmissions(new Set(admissions.current));
+
+		try {
+			await retryMutation({ acceptedCommitId: commit.acceptedCommitId });
+		} catch (cause) {
+			const failure = getPublicConvexError(
+				cause,
+				"Could not retry this caption.",
+			);
+
+			onError?.(failure.message);
+		} finally {
+			admissions.current.delete(commitId);
 			setPendingAdmissions(new Set(admissions.current));
+		}
+	};
 
-			try {
-				await retryMutation({ acceptedCommitId: commit.acceptedCommitId });
-			} catch (cause) {
-				const failure = getPublicConvexError(
-					cause,
-					"Could not retry this caption.",
-				);
+	const isRetrying = (commitId: string) =>
+		pendingAdmissions.has(commitId) || serverRetryingIds.has(commitId);
 
-				onError?.(failure.message);
-			} finally {
-				admissions.current.delete(commitId);
-				setPendingAdmissions(new Set(admissions.current));
-			}
-		},
-		[page.results, sessionId, retryMutation, onError],
-	);
-
-	const isRetrying = useCallback(
-		(commitId: string) =>
-			pendingAdmissions.has(commitId) ||
-			page.results.some(
-				(item) =>
-					item.commitId === commitId &&
-					item.status === "pending" &&
-					item.segmentId !== null,
-			),
-		[pendingAdmissions, page.results],
-	);
-
-	const loadOlder = useCallback(() => {
+	const loadOlder = () => {
 		if (sessionId && page.status === "CanLoadMore") page.loadMore(100);
-	}, [sessionId, page.status, page.loadMore]);
+	};
 
 	return {
 		commits,

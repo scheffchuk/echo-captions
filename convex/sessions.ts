@@ -220,11 +220,12 @@ function toSessionView(
 }
 
 async function getSessionView(ctx: QueryCtx, session: Doc<"sessions">) {
-	return toSessionView(
-		session,
-		await readSessionTranslationMappings(ctx, session),
-		await readBroadcastProjection(ctx, session._id, "owner"),
-	);
+	const [translationMappings, broadcastProjection] = await Promise.all([
+		readSessionTranslationMappings(ctx, session),
+		readBroadcastProjection(ctx, session._id, "owner"),
+	]);
+
+	return toSessionView(session, translationMappings, broadcastProjection);
 }
 
 async function patchDescription(
@@ -372,11 +373,20 @@ async function removeSession(ctx: MutationCtx, sessionId: Id<"sessions">) {
 
 	if (session.deletionRequestedAt !== undefined) return null;
 
-	const broadcastProjection = await readBroadcastProjection(
-		ctx,
-		sessionId,
-		"owner",
-	);
+	const [broadcastProjection, pendingAcceptedCommit, slugReservation] =
+		await Promise.all([
+			readBroadcastProjection(ctx, sessionId, "owner"),
+			ctx.db
+				.query("acceptedCommits")
+				.withIndex("by_session_id_and_status", (q) =>
+					q.eq("sessionId", sessionId).eq("status", "pending"),
+				)
+				.first(),
+			ctx.db
+				.query("sessionSlugs")
+				.withIndex("by_slug", (q) => q.eq("slug", session.slug))
+				.unique(),
+		]);
 
 	if (broadcastProjection.activeBroadcast) {
 		throw new ConvexError({
@@ -386,24 +396,12 @@ async function removeSession(ctx: MutationCtx, sessionId: Id<"sessions">) {
 		});
 	}
 
-	const pendingAcceptedCommit = await ctx.db
-		.query("acceptedCommits")
-		.withIndex("by_session_id_and_status", (q) =>
-			q.eq("sessionId", sessionId).eq("status", "pending"),
-		)
-		.first();
-
 	if (pendingAcceptedCommit) {
 		throw new ConvexError({
 			code: "session_busy",
 			message: "Wait for active translations to finish before deleting",
 		});
 	}
-
-	const slugReservation = await ctx.db
-		.query("sessionSlugs")
-		.withIndex("by_slug", (q) => q.eq("slug", session.slug))
-		.unique();
 
 	if (!slugReservation) {
 		await ctx.db.insert("sessionSlugs", {

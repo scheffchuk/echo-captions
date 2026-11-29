@@ -1,6 +1,6 @@
 import { Cause, Effect, Exit, Option, Stream } from "effect";
 import { ChevronsUpDown, Mic } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -20,6 +20,8 @@ import {
 } from "@/hooks/microphone-devices";
 import { cn } from "@/lib/utils";
 
+const UNSUPPORTED_MICROPHONE_ERROR = unsupportedMicrophoneError();
+
 export function MicSelector({
 	value,
 	onValueChange,
@@ -36,11 +38,8 @@ export function MicSelector({
 	const { devices, loading, error, hasPermission, requestMicrophoneAccess } =
 		useAudioDevices(onError);
 
-	const [selectedDevice, setSelectedDevice] = useState(value || "");
-
-	useEffect(() => {
-		if (value !== undefined) setSelectedDevice(value);
-	}, [value]);
+	const [internalDevice, setInternalDevice] = useState(value ?? "");
+	const selectedDevice = value !== undefined ? value : internalDevice;
 
 	const defaultDeviceId = devices[0]?.deviceId || "";
 	useEffect(() => {
@@ -53,7 +52,7 @@ export function MicSelector({
 			: defaultDeviceId;
 
 		if (nextDeviceId === selectedDevice) return;
-		setSelectedDevice(nextDeviceId);
+		setInternalDevice(nextDeviceId);
 		onValueChange?.(nextDeviceId);
 	}, [defaultDeviceId, devices, error, loading, onValueChange, selectedDevice]);
 
@@ -68,7 +67,7 @@ export function MicSelector({
 		};
 
 	const handleDeviceSelect = (deviceId: string) => {
-		setSelectedDevice(deviceId);
+		setInternalDevice(deviceId);
 		onValueChange?.(deviceId);
 	};
 
@@ -134,7 +133,6 @@ export function MicSelector({
 
 export function useAudioDevices(onError?: (message: string) => void) {
 	const mediaDevices = useMemo(getBrowserMediaDevices, []);
-	const unsupported = useMemo(unsupportedMicrophoneError, []);
 	const [snapshot, setSnapshot] = useState<MicrophoneDeviceSnapshot>();
 
 	const [permissionError, setPermissionError] =
@@ -154,7 +152,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 			? createMicrophoneDeviceStream(mediaDevices)
 			: Stream.succeed<MicrophoneDeviceSnapshot>({
 					status: "error",
-					error: unsupported,
+					error: UNSUPPORTED_MICROPHONE_ERROR,
 				});
 
 		const consumeDevices = Stream.runForEach(deviceStream, (nextSnapshot) =>
@@ -184,7 +182,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 			for (const controller of permissionRequests.current) controller.abort();
 			permissionRequests.current.clear();
 		};
-	}, [mediaDevices, unsupported]);
+	}, [mediaDevices]);
 
 	if (fatalError) throw fatalError.cause;
 
@@ -201,7 +199,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 		if (typedError) onError?.(typedError.message);
 	}, [onError, typedError]);
 
-	const requestMicrophoneAccess = useCallback(async () => {
+	const requestMicrophoneAccess = async () => {
 		const generation = lifecycleGeneration.current;
 		const controller = new AbortController();
 		permissionRequests.current.add(controller);
@@ -210,7 +208,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 
 		const request = mediaDevices
 			? requestMicrophonePermission(mediaDevices)
-			: Effect.fail(unsupported);
+			: Effect.fail(UNSUPPORTED_MICROPHONE_ERROR);
 
 		const result = await Effect.runPromiseExit(request, {
 			signal: controller.signal,
@@ -246,7 +244,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 		}
 
 		return result;
-	}, [mediaDevices, unsupported]);
+	};
 
 	return {
 		devices,

@@ -133,6 +133,7 @@ export async function acceptBroadcastCommit(
 	});
 
 	const mappingRevisionId = session.translationMappingRevisionId;
+	let mappings: Doc<"translationMappingRevisions">["mappings"] = [];
 
 	if (mappingRevisionId) {
 		const revision = await ctx.db.get(
@@ -146,6 +147,8 @@ export async function acceptBroadcastCommit(
 				"The Session mapping revision is unavailable",
 			);
 		}
+
+		mappings = revision.mappings;
 	}
 
 	const sequence = session.lastCommitSequence + 1;
@@ -166,38 +169,40 @@ export async function acceptBroadcastCommit(
 		status: "pending" as const,
 	};
 
+	const acceptedCommitDoc = mappingRevisionId
+		? { ...acceptedCommit, translationMappingRevisionId: mappingRevisionId }
+		: acceptedCommit;
+
 	const acceptedCommitId = await ctx.db.insert(
 		"acceptedCommits",
-		mappingRevisionId
-			? { ...acceptedCommit, translationMappingRevisionId: mappingRevisionId }
-			: acceptedCommit,
+		acceptedCommitDoc,
 	);
 
-	const targetIds: Id<"acceptedCommitTargets">[] = [];
-
-	for (const targetLanguage of translationTargets) {
-		targetIds.push(
-			await ctx.db.insert("acceptedCommitTargets", {
-				acceptedCommitId,
-				sessionId: args.sessionId,
-				targetLanguage,
-				status: "pending",
-			}),
-		);
-	}
-
 	const lastActivityAt = Date.now();
-	await ctx.db.patch(args.sessionId, {
-		lastCommitSequence: sequence,
-		lastActivityAt,
-	});
 
-	const accepted = await ctx.db.get("acceptedCommits", acceptedCommitId);
-
-	if (!accepted)
-		throw new Error("Accepted commit disappeared during acceptance");
+	const [targetIds] = await Promise.all([
+		Promise.all(
+			translationTargets.map((targetLanguage) =>
+				ctx.db.insert("acceptedCommitTargets", {
+					acceptedCommitId,
+					sessionId: args.sessionId,
+					targetLanguage,
+					status: "pending",
+				}),
+			),
+		),
+		ctx.db.patch(args.sessionId, {
+			lastCommitSequence: sequence,
+			lastActivityAt,
+		}),
+	]);
 
 	if (targetIds.length === 0) {
+		const accepted = await ctx.db.get("acceptedCommits", acceptedCommitId);
+
+		if (!accepted)
+			throw new Error("Accepted commit disappeared during acceptance");
+
 		await publishAcceptedCommit(ctx, accepted, []);
 		const finished = await ctx.db.get("acceptedCommits", acceptedCommitId);
 
@@ -207,9 +212,31 @@ export async function acceptBroadcastCommit(
 		return toReceipt(finished);
 	}
 
-	await enqueueCaptionTargets(ctx, "live", acceptedCommitId, targetIds);
+	await enqueueCaptionTargets(
+		ctx,
+		"live",
+		acceptedCommitId,
+		targetIds.map((targetId, index) => ({
+			targetId,
+			targetLanguage: translationTargets[index] ?? "",
+		})),
+		{
+			sourceText,
+			sourceLanguage,
+			mappings,
+		},
+	);
 
-	return toReceipt(accepted);
+	return {
+		acceptedCommitId,
+		commitId,
+		status: "pending" as const,
+		sequence,
+		targetCount: translationTargets.length,
+		completedTargetCount: 0,
+		failedTargetCount: 0,
+		segmentId: null,
+	};
 }
 
 export async function retryBroadcastCommit(
@@ -234,28 +261,33 @@ export async function retryBroadcastCommit(
 
 	if (accepted.status !== "failed") return toReceipt(accepted);
 
-	const segment = accepted.segmentId
-		? await ctx.db.get("segments", accepted.segmentId)
-		: null;
+	const [segment, broadcast, targets, revision] = await Promise.all([
+		accepted.segmentId ? ctx.db.get("segments", accepted.segmentId) : null,
+		ctx.db.get("broadcasts", accepted.broadcastId),
+		ctx.db
+			.query("acceptedCommitTargets")
+			.withIndex("by_accepted_commit_id_and_status", (q) =>
+				q.eq("acceptedCommitId", accepted._id),
+			)
+			.take(accepted.targetCount + 1),
+		accepted.translationMappingRevisionId
+			? ctx.db.get(
+					"translationMappingRevisions",
+					accepted.translationMappingRevisionId,
+				)
+			: null,
+	]);
 
 	if (!segment) throw new Error("Accepted commit references a missing Segment");
 
 	if (segment.acceptedCommitId !== accepted._id)
 		throw new Error("Accepted commit references the wrong Segment");
-	const broadcast = await ctx.db.get("broadcasts", accepted.broadcastId);
 
 	if (!broadcast || broadcast.sessionId !== session._id) {
 		throw new Error("Accepted commit references a missing or wrong Broadcast");
 	}
 
 	assertValidBroadcastState(broadcast);
-
-	const targets = await ctx.db
-		.query("acceptedCommitTargets")
-		.withIndex("by_accepted_commit_id_and_status", (q) =>
-			q.eq("acceptedCommitId", accepted._id),
-		)
-		.take(accepted.targetCount + 1);
 
 	if (targets.length !== accepted.targetCount || targets.length === 0) {
 		throw new Error("Accepted commit targets are unavailable");
@@ -270,28 +302,46 @@ export async function retryBroadcastCommit(
 		throw new Error("Failed Accepted commit has inconsistent target state");
 	}
 
-	await Promise.all(
-		failedTargets.map((target) =>
+	await Promise.all([
+		...failedTargets.map((target) =>
 			ctx.db.patch(target._id, { status: "pending", error: undefined }),
 		),
-	);
-	await ctx.db.patch(accepted._id, {
-		status: "pending",
-		failedTargetCount: 0,
-		error: undefined,
-	});
+		ctx.db.patch(accepted._id, {
+			status: "pending",
+			failedTargetCount: 0,
+			error: undefined,
+		}),
+	]);
+
+	const snapshotMappings = accepted.translationMappingRevisionId
+		? (revision?.mappings ?? null)
+		: [];
+
 	await enqueueCaptionTargets(
 		ctx,
 		"retry",
 		accepted._id,
-		failedTargets.map((target) => target._id),
+		failedTargets.map((target) => ({
+			targetId: target._id,
+			targetLanguage: target.targetLanguage,
+		})),
+		{
+			sourceText: accepted.sourceText,
+			sourceLanguage: accepted.sourceLanguage,
+			mappings: snapshotMappings,
+		},
 	);
 
-	const retried = await ctx.db.get("acceptedCommits", accepted._id);
-
-	if (!retried) throw new Error("Accepted commit disappeared during retry");
-
-	return toReceipt(retried);
+	return {
+		acceptedCommitId: accepted._id,
+		commitId: accepted.commitId,
+		status: "pending" as const,
+		sequence: accepted.sequence,
+		targetCount: accepted.targetCount,
+		completedTargetCount: accepted.completedTargetCount,
+		failedTargetCount: 0,
+		segmentId: accepted.segmentId ?? null,
+	};
 }
 
 export const targetTranslationResultValidator = v.union(
@@ -441,7 +491,7 @@ async function publishAcceptedCommit(
 	});
 
 	if (!commit.segmentId && commit.targetCount > 0) {
-		await finishCommitDrain(ctx, commit.broadcastId);
+		await finishCommitDrain(ctx, commit.broadcastId, broadcast);
 	}
 }
 

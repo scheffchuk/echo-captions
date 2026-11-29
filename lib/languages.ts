@@ -2,8 +2,12 @@ import { COMMON_LANGUAGES, normalizeLanguageCode } from "@/shared/languages";
 
 export type LanguagePair = [string] | [string, string];
 
+const COMMON_LANGUAGE_NAMES = new Map<string, string>(
+	COMMON_LANGUAGES.map((lang) => [lang.code, lang.name]),
+);
+
 export function getCommonLanguageName(code: string): string {
-	return COMMON_LANGUAGES.find((lang) => lang.code === code)?.name ?? code;
+	return COMMON_LANGUAGE_NAMES.get(code) ?? code;
 }
 
 function matchBrowserLocale(

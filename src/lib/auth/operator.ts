@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useConvex, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { type ClientAuthState, useClientAuth } from "./client";
 
@@ -63,12 +63,52 @@ export function getOperatorAuthErrorMessage(cause: unknown): string {
 	throw cause;
 }
 
+export function useOperatorSessionActions() {
+	const navigate = useNavigate();
+	const convex = useConvex();
+	const auth = useClientAuth();
+
+	const changePassword = async (args: {
+		currentPassword: string;
+		newPassword: string;
+	}) => {
+		const me = await convex.query(api.users.me, {});
+
+		if (!me?.email) {
+			throw new Error("Not authenticated");
+		}
+
+		await auth.signIn("password", {
+			email: me.email,
+			password: args.currentPassword,
+			newPassword: args.newPassword,
+			flow: "changePassword",
+		});
+	};
+
+	const signOut = async () => {
+		await auth.signOut();
+		await navigate({ to: "/login", replace: true });
+	};
+
+	return { changePassword, signOut };
+}
+
 export function useOperatorAuth() {
 	const navigate = useNavigate();
 	const auth = useClientAuth();
 	const accountState = useQuery(api.users.accountState);
-	const isOperator = useQuery(api.users.isOperator);
-	const me = useQuery(api.users.me);
+
+	const isOperator = useQuery(
+		api.users.isOperator,
+		auth.status === "authenticated" ? {} : "skip",
+	);
+
+	const me = useQuery(
+		api.users.me,
+		auth.status === "authenticated" ? {} : "skip",
+	);
+
 	const defaultFlow = getDefaultLoginFlow(accountState);
 
 	const signInWithPassword = async (args: {

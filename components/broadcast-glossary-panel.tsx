@@ -1,6 +1,6 @@
 import { useMutation } from "convex/react";
 import { BookText } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TranslationMappingsField } from "@/components/translation-mappings-field";
 import {
 	AlertDialog,
@@ -105,7 +105,6 @@ export function BroadcastGlossaryPanelView({
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
 	const [discardOpen, setDiscardOpen] = useState(false);
 	const [saving, setSaving] = useState(false);
-	const idFactory = useCallback(browserIdFactory, []);
 
 	const isControlled = openProp !== undefined;
 	const open = isControlled ? openProp : uncontrolledOpen;
@@ -115,15 +114,12 @@ export function BroadcastGlossaryPanelView({
 		onOpenChangeProp?.(next);
 	};
 
-	const hydrateCurrentDraft = useCallback(
-		() =>
-			hydrateTranslationMappingDraft(
-				initialMappings,
-				initialRevisionId ?? null,
-				idFactory,
-			),
-		[initialMappings, initialRevisionId, idFactory],
-	);
+	const hydrateCurrentDraft = () =>
+		hydrateTranslationMappingDraft(
+			initialMappings,
+			initialRevisionId ?? null,
+			browserIdFactory,
+		);
 
 	const [draft, setDraft] = useState<TranslationMappingDraft>(() =>
 		hydrateCurrentDraft(),
@@ -139,7 +135,13 @@ export function BroadcastGlossaryPanelView({
 		}
 
 		if (!wasOpenRef.current) {
-			setDraft(hydrateCurrentDraft());
+			setDraft(
+				hydrateTranslationMappingDraft(
+					initialMappings,
+					initialRevisionId ?? null,
+					browserIdFactory,
+				),
+			);
 			wasOpenRef.current = true;
 
 			return;
@@ -150,23 +152,13 @@ export function BroadcastGlossaryPanelView({
 				current,
 				initialMappings,
 				initialRevisionId ?? null,
-				idFactory,
+				browserIdFactory,
 				audienceCodes,
 			),
 		);
-	}, [
-		open,
-		hydrateCurrentDraft,
-		initialMappings,
-		initialRevisionId,
-		idFactory,
-		audienceCodes,
-	]);
+	}, [open, initialMappings, initialRevisionId, audienceCodes]);
 
-	const projection = useMemo(
-		() => projectTranslationMappingDraft(draft, audienceCodes),
-		[draft, audienceCodes],
-	);
+	const projection = projectTranslationMappingDraft(draft, audienceCodes);
 
 	const issues = projection.ok ? [] : projection.issues;
 
@@ -294,7 +286,7 @@ export function BroadcastGlossaryPanelView({
 							issues={issues}
 							onChange={(rows) => setDraft((current) => ({ ...current, rows }))}
 							disabled={saving}
-							idFactory={idFactory}
+							idFactory={browserIdFactory}
 						/>
 					) : null}
 					{conflict ? (

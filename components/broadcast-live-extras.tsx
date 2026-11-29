@@ -1,7 +1,7 @@
 import { BookText, Check, Copy, MoreHorizontal, QrCode } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { BroadcastGlossaryPanel } from "@/components/broadcast-glossary-panel";
+import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -102,7 +102,7 @@ export function BroadcastLiveExtras({
 						</DialogDescription>
 					</DialogHeader>
 					<div className="flex justify-center py-2">
-						<QRCodeSVG value={viewerUrl} size={180} />
+						{qrOpen ? <LazyQRCode value={viewerUrl} size={180} /> : null}
 					</div>
 				</DialogContent>
 			</Dialog>

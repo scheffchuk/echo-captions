@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { Predicate } from "effect";
 import {
 	defaultAudienceLanguage,
 	defaultLanguagePair,
@@ -9,20 +9,50 @@ const LANGUAGE_PAIR_PREFIX = "echo-viewer-langs:";
 
 const TEXT_SIZE_KEY = "echo-viewer-text-size";
 
-const languagePairSchema = Schema.fromJsonString(
-	Schema.Union([
-		Schema.Tuple([Schema.NonEmptyString]),
-		Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString]).check(
-			Schema.makeFilter(([first, second]) =>
-				first === second ? "languages must be different" : undefined,
-			),
-		),
-	]),
-);
+function isNonEmptyString(value: unknown): value is string {
+	return Predicate.isString(value) && value.length > 0;
+}
 
-const textSizeSchema = Schema.FiniteFromString.check(
-	Schema.isBetween({ minimum: 0.8, maximum: 1.4 }),
-);
+function parseLanguagePair(stored: string): LanguagePair | null {
+	let parsed: unknown;
+
+	try {
+		parsed = JSON.parse(stored);
+	} catch {
+		return null;
+	}
+
+	if (!Array.isArray(parsed)) return null;
+
+	if (parsed.length === 1) {
+		const [first] = parsed;
+
+		return isNonEmptyString(first) ? [first] : null;
+	}
+
+	if (parsed.length === 2) {
+		const [first, second] = parsed;
+
+		return isNonEmptyString(first) &&
+			isNonEmptyString(second) &&
+			first !== second
+			? [first, second]
+			: null;
+	}
+
+	return null;
+}
+
+function parseTextSize(stored: string): number | null {
+	const trimmed = stored.trim();
+
+	if (trimmed.length === 0) return null;
+	const value = Number(trimmed);
+
+	if (!Number.isFinite(value) || value < 0.8 || value > 1.4) return null;
+
+	return value;
+}
 
 function removeStoredLanguagePair(slug: string) {
 	if (typeof window === "undefined") return;
@@ -36,12 +66,10 @@ export function getStoredLanguagePair(slug: string): LanguagePair | null {
 
 	if (stored === null) return null;
 
-	const decoded = Option.getOrUndefined(
-		Schema.decodeUnknownOption(languagePairSchema)(stored),
-	);
+	const decoded = parseLanguagePair(stored);
 
 	if (decoded) {
-		return decoded.length === 1 ? [decoded[0]] : [decoded[0], decoded[1]];
+		return decoded;
 	}
 
 	localStorage.removeItem(key);
@@ -105,11 +133,9 @@ export function getStoredTextSize(): number {
 
 	if (stored === null) return 1;
 
-	const decoded = Option.getOrUndefined(
-		Schema.decodeUnknownOption(textSizeSchema)(stored),
-	);
+	const decoded = parseTextSize(stored);
 
-	if (decoded !== undefined) return decoded;
+	if (decoded !== null) return decoded;
 	localStorage.removeItem(TEXT_SIZE_KEY);
 
 	return 1;

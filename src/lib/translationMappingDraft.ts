@@ -1,4 +1,3 @@
-import { Match } from "effect";
 import type { Id } from "@/convex/_generated/dataModel";
 import { normalizeLanguageCode } from "../../shared/languages";
 import {
@@ -104,11 +103,19 @@ function issueFromPolicy(
 			? "incomplete_row"
 			: policyIssue.code;
 
-	const field = Match.value(code).pipe(
-		Match.when("translation_too_long", () => "translation" as const),
-		Match.when("invalid_audience_language", () => "targetLanguage" as const),
-		Match.orElse(() => policyIssue.field ?? "term"),
-	);
+	let field: TranslationMappingDraftField;
+
+	switch (code) {
+		case "translation_too_long":
+			field = "translation";
+			break;
+		case "invalid_audience_language":
+			field = "targetLanguage";
+			break;
+		default:
+			field = policyIssue.field ?? "term";
+			break;
+	}
 
 	return issue(rowId, field, code);
 }

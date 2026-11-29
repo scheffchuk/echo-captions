@@ -22,7 +22,12 @@ export const Route = createFileRoute("/_authenticated")({
 
 export function AuthenticatedLayout() {
 	const { status } = useClientAuth();
-	const isOperator = useQuery(api.users.isOperator);
+
+	const isOperator = useQuery(
+		api.users.isOperator,
+		status === "authenticated" ? {} : "skip",
+	);
+
 	const access = getOperatorAccessState({ status }, isOperator);
 	const navigate = useNavigate();
 	const location = useLocation();

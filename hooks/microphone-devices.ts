@@ -1,4 +1,4 @@
-import { Effect, Option, Queue, Schema, Stream } from "effect";
+import { Data, Effect, Predicate, Queue, Stream } from "effect";
 
 export type AudioDevice = Readonly<{
 	deviceId: string;
@@ -19,33 +19,21 @@ export type MediaDevicesSource = Readonly<{
 	removeEventListener: (type: "devicechange", listener: () => void) => void;
 }>;
 
-export class MicrophonePermissionDenied extends Schema.TaggedError<MicrophonePermissionDenied>()(
+export class MicrophonePermissionDenied extends Data.TaggedError(
 	"MicrophonePermissionDenied",
-	{
-		message: Schema.String,
-	},
-) {}
+)<{ readonly message: string }> {}
 
-class MicrophoneUnsupported extends Schema.TaggedError<MicrophoneUnsupported>()(
-	"MicrophoneUnsupported",
-	{
-		message: Schema.String,
-	},
-) {}
+class MicrophoneUnsupported extends Data.TaggedError("MicrophoneUnsupported")<{
+	readonly message: string;
+}> {}
 
-class MicrophoneUnavailable extends Schema.TaggedError<MicrophoneUnavailable>()(
-	"MicrophoneUnavailable",
-	{
-		message: Schema.String,
-	},
-) {}
+class MicrophoneUnavailable extends Data.TaggedError("MicrophoneUnavailable")<{
+	readonly message: string;
+}> {}
 
-class MicrophoneInterrupted extends Schema.TaggedError<MicrophoneInterrupted>()(
-	"MicrophoneInterrupted",
-	{
-		message: Schema.String,
-	},
-) {}
+class MicrophoneInterrupted extends Data.TaggedError("MicrophoneInterrupted")<{
+	readonly message: string;
+}> {}
 
 export type MicrophoneError =
 	| MicrophonePermissionDenied
@@ -75,21 +63,22 @@ const unavailableMessage =
 const interruptedMessage = "Microphone access was interrupted. Try again.";
 
 function browserErrorName(cause: unknown): string | undefined {
-	if (globalThis.DOMException !== undefined) {
-		const browserException = Schema.decodeUnknownOption(
-			Schema.instanceOf(globalThis.DOMException),
-		)(cause);
-
-		const exception = Option.getOrUndefined(browserException);
-
-		if (exception) return exception.name;
+	if (
+		globalThis.DOMException !== undefined &&
+		cause instanceof globalThis.DOMException
+	) {
+		return cause.name;
 	}
 
-	const browserError = Schema.decodeUnknownOption(
-		Schema.Struct({ name: Schema.String }),
-	)(cause);
+	if (
+		Predicate.isObject(cause) &&
+		Predicate.hasProperty(cause, "name") &&
+		Predicate.isString(cause.name)
+	) {
+		return cause.name;
+	}
 
-	return Option.getOrUndefined(Option.map(browserError, ({ name }) => name));
+	return undefined;
 }
 
 export function classifyMicrophoneError(cause: unknown): MicrophoneError {

@@ -207,16 +207,20 @@ async function readUnresolvedBroadcast(
 	ctx: BroadcastCtx,
 	sessionId: Id<"sessions">,
 ): Promise<Doc<"broadcasts"> | null> {
+	const results = await Promise.all(
+		unresolvedBroadcastStatuses.map((status) =>
+			ctx.db
+				.query("broadcasts")
+				.withIndex("by_session_id_and_status", (q) =>
+					q.eq("sessionId", sessionId).eq("status", status),
+				)
+				.take(2),
+		),
+	);
+
 	let unresolved: Doc<"broadcasts"> | null = null;
 
-	for (const status of unresolvedBroadcastStatuses) {
-		const broadcasts = await ctx.db
-			.query("broadcasts")
-			.withIndex("by_session_id_and_status", (q) =>
-				q.eq("sessionId", sessionId).eq("status", status),
-			)
-			.take(2);
-
+	for (const broadcasts of results) {
 		if (broadcasts.length > 1) {
 			throw new Error(
 				"Session has multiple Broadcasts in one unresolved state",
@@ -305,8 +309,10 @@ export async function maybeSealBroadcast(
 export async function finishCommitDrain(
 	ctx: MutationCtx,
 	broadcastId: Id<"broadcasts">,
+	existingBroadcast?: Doc<"broadcasts">,
 ) {
-	const broadcast = await ctx.db.get("broadcasts", broadcastId);
+	const broadcast =
+		existingBroadcast ?? (await ctx.db.get("broadcasts", broadcastId));
 
 	if (!broadcast) {
 		throw new Error("Accepted commit references a missing Broadcast");
@@ -318,11 +324,38 @@ export async function finishCommitDrain(
 		throw new Error("Broadcast pending commit count underflow");
 	}
 
+	const nextPendingCommitCount = broadcast.pendingCommitCount - 1;
+
+	const shouldSeal =
+		broadcast.status === "stopping" &&
+		broadcast.finalCommitOrdinal !== undefined &&
+		broadcast.finalCommitOrdinal <= broadcast.lastCommitOrdinal &&
+		nextPendingCommitCount === 0;
+
+	if (shouldSeal) {
+		const sealedAt = Date.now();
+		await ctx.db.patch(broadcastId, {
+			pendingCommitCount: 0,
+			status: "sealed",
+			sealedAt,
+		});
+
+		return {
+			...broadcast,
+			pendingCommitCount: 0,
+			status: "sealed" as const,
+			sealedAt,
+		};
+	}
+
 	await ctx.db.patch(broadcastId, {
-		pendingCommitCount: broadcast.pendingCommitCount - 1,
+		pendingCommitCount: nextPendingCommitCount,
 	});
 
-	return await maybeSealBroadcast(ctx, broadcastId);
+	return {
+		...broadcast,
+		pendingCommitCount: nextPendingCommitCount,
+	};
 }
 
 export async function admitBroadcastCommit(

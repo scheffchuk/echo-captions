@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BroadcastControlBar } from "@/components/broadcast-control-bar";
 import { BroadcastLiveExtras } from "@/components/broadcast-live-extras";
 import {
@@ -39,16 +39,25 @@ import {
 	getStoredMicDevice,
 	setStoredMicDevice,
 } from "@/lib/broadcast-preferences";
+import type { LanguagePair } from "@/lib/languages";
 import {
 	mergeOperatorCommitProjections,
 	operatorCommitsToFeedItems,
 } from "@/lib/operator-commit-feed";
+import { getCachedSessionId } from "@/lib/session-id-cache";
 import { cn } from "@/lib/utils";
+
+const EMPTY_LANGUAGES: string[] = [];
 
 export function BroadcastInterface({ slug }: { slug: string }) {
 	const session = useQuery(api.sessions.getMineBySlug, { slug });
 	const updateTitle = useMutation(api.sessions.updateTitle);
 	const updateDescription = useMutation(api.sessions.updateDescription);
+
+	const [cachedSessionId] = useState(() => getCachedSessionId(slug));
+
+	const querySessionId =
+		session === undefined ? cachedSessionId : (session?._id ?? undefined);
 
 	const [deviceId, setDeviceId] = useState(
 		() => getStoredMicDevice(slug) ?? "",
@@ -68,7 +77,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const abandonConfirmOpen = abandonConfirmBroadcastId !== null;
 
-	const audienceLanguages = session?.audienceLanguages ?? [];
+	const audienceLanguages = session?.audienceLanguages ?? EMPTY_LANGUAGES;
 	const defaultSourceLanguage = session?.spokenLanguages[0] ?? "en";
 	const broadcastStatus = session?.activeBroadcast?.status;
 
@@ -84,7 +93,11 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		"operator",
 	);
 
-	const operatorCaptions = useSessionOperatorCommits(session?._id, toast.error);
+	const operatorCaptions = useSessionOperatorCommits(
+		querySessionId,
+		toast.error,
+	);
+
 	const operatorCommits = operatorCaptions.commits;
 
 	const isDual =
@@ -121,8 +134,12 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const abandoningBroadcast = pendingCommand === "abandon";
 
-	const feedItems = operatorCommitsToFeedItems(
-		mergeOperatorCommitProjections(operatorCommits, optimisticCaptures),
+	const feedItems = useMemo(
+		() =>
+			operatorCommitsToFeedItems(
+				mergeOperatorCommitProjections(operatorCommits, optimisticCaptures),
+			),
+		[operatorCommits, optimisticCaptures],
 	);
 
 	const requestRecording = () => {
@@ -262,6 +279,10 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 	};
 
 	const openSessionTools = () => setToolsOpen(true);
+
+	const controlBarLanguagePair: LanguagePair = languagePair ?? [
+		audienceLanguages[0] ?? defaultSourceLanguage,
+	];
 
 	const sessionToolsProps = session
 		? {
@@ -441,9 +462,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 						voiceState={voiceState}
 						broadcastStatus={broadcastStatus}
 						onRecordPress={requestRecording}
-						languagePair={
-							languagePair ?? [audienceLanguages[0] ?? defaultSourceLanguage]
-						}
+						languagePair={controlBarLanguagePair}
 						audienceLanguages={audienceLanguages}
 						onLanguageChange={changeLanguagePair}
 						onMicError={toast.error}

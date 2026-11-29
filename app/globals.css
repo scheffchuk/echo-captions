@@ -1,11 +1,15 @@
 @layer ui-sdk;
 
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
+	--font-geist-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-geist-mono: "Geist Mono Variable", ui-monospace, monospace;
 	--card: oklch(1 0 0);
 	--card-foreground: oklch(0.145 0 0);
 	--popover: oklch(1 0 0);
@@ -322,6 +326,10 @@
 }
 
 @layer utilities {
+	.caption-row {
+		content-visibility: auto;
+		contain-intrinsic-size: auto 2rem;
+	}
 	.text-display {
 		font-size: var(--text-display);
 		line-height: 1.1;

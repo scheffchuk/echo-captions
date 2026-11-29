@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import {
+	memo,
 	type ReactNode,
 	useEffect,
 	useLayoutEffect,
@@ -9,7 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import type { CaptionFeedItem } from "@/lib/caption-feed-items";
 import { getCommonLanguageName, segmentFontFamily } from "@/lib/languages";
-import type { CaptionSegment } from "@/lib/segment-display";
 import { getSegmentDisplay } from "@/lib/segment-display";
 import { cn } from "@/lib/utils";
 
@@ -17,24 +17,24 @@ function captionFontSize(textScale: number) {
 	return `calc(var(--text-caption) * ${textScale})`;
 }
 
-function CaptionLine({
-	segment,
+const CaptionLine = memo(function CaptionLine({
+	text,
+	pending,
 	languageCode,
 	textScale,
 	animate,
 }: {
-	segment: CaptionSegment;
+	text: string;
+	pending: boolean;
 	languageCode: string;
 	textScale: number;
 	animate?: boolean;
 }) {
-	const display = getSegmentDisplay(segment, languageCode);
-
 	return (
 		<p
 			className={cn(
 				"font-normal leading-relaxed",
-				display.pending
+				pending
 					? "text-muted-foreground caption-pending"
 					: "text-caption-foreground",
 				animate &&
@@ -45,9 +45,38 @@ function CaptionLine({
 				fontFamily: segmentFontFamily(languageCode),
 			}}
 		>
-			{display.text}
+			{text}
 		</p>
 	);
+});
+
+function escapeAttrValue(value: string): string {
+	return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+}
+
+function findFirstVisibleRow(
+	rows: NodeListOf<HTMLElement>,
+	viewportTop: number,
+): HTMLElement | undefined {
+	let low = 0;
+	let high = rows.length - 1;
+	let found: HTMLElement | undefined;
+
+	while (low <= high) {
+		const mid = (low + high) >>> 1;
+		const candidate = rows[mid];
+
+		if (!candidate) break;
+
+		if (candidate.getBoundingClientRect().bottom > viewportTop) {
+			found = candidate;
+			high = mid - 1;
+		} else {
+			low = mid + 1;
+		}
+	}
+
+	return found;
 }
 
 export function CaptionFeed({
@@ -98,10 +127,7 @@ export function CaptionFeed({
 		if (!scroll) return;
 		const top = scroll.getBoundingClientRect().top;
 		const rows = scroll.querySelectorAll<HTMLElement>("[data-caption-id]");
-
-		const row = Array.from(rows).find(
-			(row) => row.getBoundingClientRect().bottom > top,
-		);
+		const row = findFirstVisibleRow(rows, top);
 
 		readerAnchor.current = row?.dataset.captionId
 			? {
@@ -117,9 +143,9 @@ export function CaptionFeed({
 
 		if (!scroll || !anchor) return false;
 
-		const row = Array.from(
-			scroll.querySelectorAll<HTMLElement>("[data-caption-id]"),
-		).find((row) => row.dataset.captionId === anchor.id);
+		const row = scroll.querySelector<HTMLElement>(
+			`[data-caption-id="${escapeAttrValue(anchor.id)}"]`,
+		);
 
 		if (!row) return false;
 		scroll.scrollTop +=
@@ -218,16 +244,28 @@ export function CaptionFeed({
 		if (!node) return;
 
 		if (previousLayout.current) previousLayout.current.top = node.scrollTop;
-		captureReaderAnchor();
 
 		const distanceFromBottom =
 			node.scrollHeight - node.clientHeight - node.scrollTop;
 
-		setPinnedToLatest(distanceFromBottom < 48);
+		const nextPinned = distanceFromBottom < 48;
+
+		if (!nextPinned) {
+			captureReaderAnchor();
+		} else {
+			readerAnchor.current = null;
+		}
+
+		if (nextPinned !== pinnedToLatestRef.current) {
+			pinnedToLatestRef.current = nextPinned;
+			setPinnedToLatest(nextPinned);
+		}
 	};
 
 	const jumpToLatest = () => {
 		scrollToLatest();
+		pinnedToLatestRef.current = true;
+		readerAnchor.current = null;
 		setPinnedToLatest(true);
 	};
 
@@ -272,17 +310,26 @@ export function CaptionFeed({
 							Loading more…
 						</p>
 					) : null}
-					{items.map((item, index) => (
-						<div key={item.id} data-caption-id={item.id}>
-							<CaptionLine
-								segment={item.segment}
-								languageCode={languageCode}
-								textScale={textScale}
-								animate={animateEntries && index === items.length - 1}
-							/>
-							{renderItemActions?.(item.id)}
-						</div>
-					))}
+					{items.map((item, index) => {
+						const display = getSegmentDisplay(item.segment, languageCode);
+
+						return (
+							<div
+								key={item.id}
+								data-caption-id={item.id}
+								className="caption-row"
+							>
+								<CaptionLine
+									text={display.text}
+									pending={display.pending}
+									languageCode={languageCode}
+									textScale={textScale}
+									animate={animateEntries && index === items.length - 1}
+								/>
+								{renderItemActions?.(item.id)}
+							</div>
+						);
+					})}
 					{showPartial && partialText ? (
 						<p
 							className="font-normal text-muted-foreground caption-pending leading-relaxed"
