@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BroadcastControlBar } from "@/components/broadcast-control-bar";
 import { BroadcastLiveExtras } from "@/components/broadcast-live-extras";
@@ -15,7 +14,8 @@ import { ConnectingBadge, LiveBadge } from "@/components/live-badge";
 import { PageLoading, SessionNotFound } from "@/components/loading-states";
 import { OperatorCaptionFeed } from "@/components/operator-caption-feed";
 import { OperatorChrome } from "@/components/operator-chrome";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SoundToggle } from "@/components/theme-toggle";
+import { Alert } from "@/components/ui/alert";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -26,7 +26,9 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -230,33 +232,31 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const rejectedCapturesNotice =
 		rejectedCaptures.length > 0 ? (
-			<div className="flex shrink-0 flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-				<div className="space-y-1">
-					<p className="font-medium text-foreground">
-						{rejectedCaptures.length} caption
-						{rejectedCaptures.length === 1 ? "" : "s"} not accepted
-					</p>
-					<p className="text-muted-foreground text-pretty">
-						These captures are private to this browser tab. Export them before
-						discarding if you need a record.
-					</p>
-				</div>
-				<div className="flex shrink-0 gap-2">
-					<Button size="sm" variant="outline" onClick={exportRejectedCaptures}>
-						Export
-					</Button>
-					<Button size="sm" variant="ghost" onClick={clearRejectedCaptures}>
-						Discard
-					</Button>
-				</div>
-			</div>
+			<Alert
+				tone="warning"
+				className="shrink-0"
+				title={`${rejectedCaptures.length} caption${rejectedCaptures.length === 1 ? "" : "s"} not accepted`}
+				action={
+					<>
+						<Button size="sm" tone="secondary" onClick={exportRejectedCaptures}>
+							Export
+						</Button>
+						<Button size="sm" tone="ghost" onClick={clearRejectedCaptures}>
+							Discard
+						</Button>
+					</>
+				}
+			>
+				These captures are private to this browser tab. Export them before
+				discarding if you need a record.
+			</Alert>
 		) : null;
 
 	const stoppingBroadcastNotice =
 		broadcastStatus === "stopping" ? (
-			<div className="flex shrink-0 items-center rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+			<Alert tone="info" className="shrink-0" title="Finishing broadcast">
 				Finishing captions from the previous broadcast…
-			</div>
+			</Alert>
 		) : null;
 
 	const persistTitle = async (nextTitle: string) => {
@@ -302,7 +302,11 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		<BroadcastSetupHint onOpenSessionTools={openSessionTools} />
 	) : isDual ? (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden md:flex-row">
-			<CaptionColumnShell className="min-h-0 flex-1" languageCode={lang1}>
+			<CaptionColumnShell
+				className="min-h-0 flex-1"
+				languageCode={lang1}
+				channelTag="CH 01"
+			>
 				<OperatorCaptionFeed
 					operator={operatorCaptions}
 					className="p-4"
@@ -314,7 +318,11 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 					animateEntries
 				/>
 			</CaptionColumnShell>
-			<CaptionColumnShell className="min-h-0 flex-1" languageCode={lang2}>
+			<CaptionColumnShell
+				className="min-h-0 flex-1"
+				languageCode={lang2}
+				channelTag="CH 02"
+			>
 				<CaptionFeed
 					className="p-4"
 					items={feedItems}
@@ -327,7 +335,11 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 			</CaptionColumnShell>
 		</div>
 	) : (
-		<CaptionColumnShell className="min-h-0 flex-1" languageCode={lang1}>
+		<CaptionColumnShell
+			className="min-h-0 flex-1"
+			languageCode={lang1}
+			channelTag="CH 01"
+		>
 			<OperatorCaptionFeed
 				operator={operatorCaptions}
 				className="p-4"
@@ -342,32 +354,36 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 	);
 
 	const lostBroadcastNotice = hasLostBroadcast ? (
-		<div className="flex shrink-0 flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-			<div className="space-y-1">
-				<p className="font-medium text-foreground">Broadcast connection lost</p>
-				<p className="text-muted-foreground text-pretty">
-					Resume to keep this Broadcast and its caption order, or abandon the
-					unknown tail if no capture can be recovered.
-				</p>
-			</div>
-			<div className="flex shrink-0 gap-2">
-				<Button
-					size="sm"
-					onClick={requestRecording}
-					disabled={voiceState === "connecting" || !deviceId}
-				>
-					Resume
-				</Button>
-				<Button
-					size="sm"
-					variant="outline"
-					onClick={() => setAbandonConfirmBroadcastId(lostBroadcastId ?? null)}
-					disabled={abandoningBroadcast}
-				>
-					Abandon tail
-				</Button>
-			</div>
-		</div>
+		<Alert
+			tone="danger"
+			className="shrink-0"
+			title="Broadcast connection lost"
+			action={
+				<>
+					<Button
+						size="sm"
+						tone="primary"
+						onClick={requestRecording}
+						disabled={voiceState === "connecting" || !deviceId}
+					>
+						Resume
+					</Button>
+					<Button
+						size="sm"
+						tone="secondary"
+						onClick={() =>
+							setAbandonConfirmBroadcastId(lostBroadcastId ?? null)
+						}
+						disabled={abandoningBroadcast}
+					>
+						Abandon tail
+					</Button>
+				</>
+			}
+		>
+			Resume to keep this Broadcast and its caption order, or abandon the
+			unknown tail if no capture can be recovered.
+		</Alert>
 	) : null;
 
 	if (session === undefined) {
@@ -380,47 +396,40 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	return (
 		<OperatorChrome>
-			<main className="flex h-dvh flex-col p-4">
-				<div className="mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col">
-					<div
-						className={cn(
-							"mb-4 shrink-0 space-y-4",
-							isConnected && "space-y-2",
-						)}
-					>
-						<div className="flex flex-wrap items-center justify-between gap-4">
-							<Link
-								to="/"
-								className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-							>
-								<ArrowLeft className="mr-2 size-4" />
-								Dashboard
-							</Link>
-							<div className="flex flex-wrap items-center justify-end gap-2">
-								{!isConnected ? <ThemeToggle /> : null}
-								{voiceState === "connecting" && <ConnectingBadge />}
-								{session.isLive && <LiveBadge />}
-								{hasLostBroadcast ? (
-									<span className="rounded-full border border-destructive/30 px-2 py-1 text-xs font-medium text-destructive">
-										Broadcast lost
-									</span>
-								) : null}
-								{isConnected && sessionToolsProps ? (
-									<BroadcastLiveExtras
-										slug={slug}
-										sessionId={sessionToolsProps.sessionId}
-										initialMappings={sessionToolsProps.initialMappings}
-										initialRevisionId={sessionToolsProps.initialRevisionId}
-										audienceCodes={sessionToolsProps.audienceCodes}
-									/>
-								) : null}
-								{!isConnected && sessionToolsProps ? (
-									<div className="lg:hidden">
-										<BroadcastSessionTools {...sessionToolsProps} collapsed />
-									</div>
-								) : null}
-							</div>
+			<main className="flex h-dvh flex-col">
+				<header data-hardware-bar className="shrink-0 px-4 py-2.5">
+					<div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
+						<Button tone="secondary" size="sm" render={<Link to="/" />}>
+							<Icon name="prev" size={14} />
+							Dashboard
+						</Button>
+						<div className="flex flex-wrap items-center justify-end gap-2">
+							{!isConnected ? <SoundToggle /> : null}
+							{voiceState === "connecting" && <ConnectingBadge />}
+							{session.isLive && <LiveBadge />}
+							{hasLostBroadcast ? (
+								<Badge tone="danger">Broadcast lost</Badge>
+							) : null}
+							{isConnected && sessionToolsProps ? (
+								<BroadcastLiveExtras
+									slug={slug}
+									sessionId={sessionToolsProps.sessionId}
+									initialMappings={sessionToolsProps.initialMappings}
+									initialRevisionId={sessionToolsProps.initialRevisionId}
+									audienceCodes={sessionToolsProps.audienceCodes}
+								/>
+							) : null}
+							{!isConnected && sessionToolsProps ? (
+								<div className="lg:hidden">
+									<BroadcastSessionTools {...sessionToolsProps} collapsed />
+								</div>
+							) : null}
 						</div>
+					</div>
+				</header>
+
+				<div className="mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col p-4">
+					<div className={cn("mb-4 shrink-0", isConnected && "mb-3")}>
 						<EditableHeader
 							title={title}
 							description={description}
@@ -434,7 +443,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 					<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
 						<div
 							className={cn(
-								"flex min-h-0 flex-1 gap-8 overflow-hidden",
+								"flex min-h-0 flex-1 gap-6 overflow-hidden",
 								isConnected ? "flex-col" : "flex-col lg:flex-row",
 							)}
 						>
@@ -485,7 +494,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 						</AlertDialogHeader>
 						<AlertDialogFooter>
 							<AlertDialogCancel>Keep going</AlertDialogCancel>
-							<AlertDialogAction variant="destructive" onClick={confirmStop}>
+							<AlertDialogAction tone="danger" onClick={confirmStop}>
 								Stop
 							</AlertDialogAction>
 						</AlertDialogFooter>
@@ -512,7 +521,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 								Keep broadcast
 							</AlertDialogCancel>
 							<AlertDialogAction
-								variant="destructive"
+								tone="danger"
 								onClick={(event) => {
 									event.preventDefault();
 									void confirmAbandon();

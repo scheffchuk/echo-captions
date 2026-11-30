@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
@@ -96,14 +97,16 @@ export function ChangePasswordForm({
 				) : null}
 			</Field>
 			{submitError ? (
-				<div
-					role="alert"
-					className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"
-				>
+				<Alert tone="danger" title="Password error">
 					{submitError}
-				</div>
+				</Alert>
 			) : null}
-			<Button type="submit" className="w-full" disabled={isSubmitting}>
+			<Button
+				type="submit"
+				tone="primary"
+				className="w-full"
+				disabled={isSubmitting}
+			>
 				{isSubmitting ? "Saving…" : "Save password"}
 			</Button>
 		</form>

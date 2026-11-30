@@ -17,8 +17,9 @@ function Toolbar({
 }) {
   return (
     <UiToolbar
+      data-kit="toolbar"
       className={cn(
-        "flex w-fit min-w-0 max-w-full flex-wrap items-center justify-center gap-2",
+        "flex w-fit min-w-0 max-w-full flex-wrap items-center justify-center gap-2.5",
         className
       )}
       {...props}
@@ -34,7 +35,7 @@ function ToolbarGroup({
 }) {
   return (
     <UiToolbarGroup
-      className={cn("flex min-w-0 items-center gap-2", className)}
+      className={cn("flex min-w-0 items-center gap-2.5", className)}
       {...props}
     />
   )
@@ -71,10 +72,8 @@ function ToolbarSeparator({
 }) {
   return (
     <UiToolbarSeparator
-      className={cn(
-        "shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
-        className
-      )}
+      data-kit="separator"
+      className={cn("shrink-0", className)}
       {...props}
     />
   )

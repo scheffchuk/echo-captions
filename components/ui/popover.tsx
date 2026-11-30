@@ -34,7 +34,8 @@ function PopoverTitle({
 }) {
   return (
     <UiPopoverTitle
-      className={cn("text-sm font-medium text-foreground", className)}
+      data-kit="label"
+      className={cn("text-xs font-medium uppercase tracking-wider", className)}
       {...props}
     />
   )
@@ -57,21 +58,35 @@ function PopoverDescription({
 function PopoverContent({
   className,
   align = "center",
-  sideOffset = 6,
+  sideOffset = 10,
+  children,
   ...props
-}: Omit<React.ComponentProps<typeof UiPopoverContent>, "className"> & {
+}: Omit<
+  React.ComponentProps<typeof UiPopoverContent>,
+  "className" | "children"
+> & {
   className?: string
+  children?: React.ReactNode
 }) {
   return (
     <UiPopoverContent
+      data-kit="popover"
       align={align}
       sideOffset={sideOffset}
-      className={cn(
-        "z-50 m-0 flex w-72 max-h-(--available-height) origin-(--transform-origin) flex-col gap-2.5 overflow-y-auto rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden transition-[opacity,scale] duration-150 data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-h-[85dvh] data-[presentation=sheet]:rounded-t-2xl data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:p-4 data-[presentation=sheet]:transition-none motion-reduce:transition-none",
-        className
-      )}
+      className="z-55 m-0 border-0 bg-transparent p-0 outline-none"
       {...props}
-    />
+    >
+      <div
+        data-kit="popover-surface"
+        data-size="panel"
+        className={cn(
+          "max-h-(--available-height) overflow-y-auto",
+          className
+        )}
+      >
+        {children}
+      </div>
+    </UiPopoverContent>
   )
 }
 

@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,8 +61,11 @@ describe("CreateEventForm", () => {
 
 		await user.click(screen.getByRole("button", { name: "Next" }));
 
-		expect(screen.getByText("Event name is required")).toBeInTheDocument();
-		expect(screen.getByText("Event details")).toBeInTheDocument();
+		const dialog = screen.getByRole("dialog");
+		expect(
+			within(dialog).getByText("Event name is required"),
+		).toBeInTheDocument();
+		expect(within(dialog).getByText("Event details")).toBeInTheDocument();
 	});
 
 	it("validates spoken languages before allowing creation", async () => {
@@ -67,7 +76,9 @@ describe("CreateEventForm", () => {
 		await user.click(screen.getByRole("button", { name: "Create event" }));
 
 		expect(
-			screen.getByText("Add at least one spoken language"),
+			within(screen.getByRole("dialog")).getByText(
+				"Add at least one spoken language",
+			),
 		).toBeInTheDocument();
 		expect(createSession).not.toHaveBeenCalled();
 	});
@@ -139,7 +150,9 @@ describe("CreateEventForm", () => {
 		await user.click(screen.getByRole("button", { name: "Create event" }));
 
 		expect(
-			screen.getByText("Complete this mapping or remove the row."),
+			within(screen.getByRole("dialog")).getByText(
+				"Complete this mapping or remove the row.",
+			),
 		).toBeInTheDocument();
 		expect(createSession).not.toHaveBeenCalled();
 	});
@@ -169,7 +182,11 @@ describe("CreateEventForm", () => {
 		await user.click(screen.getByRole("button", { name: "Create event" }));
 
 		await waitFor(() =>
-			expect(screen.getByText("Slug service unavailable")).toBeInTheDocument(),
+			expect(
+				within(screen.getByRole("dialog")).getByText(
+					"Slug service unavailable",
+				),
+			).toBeInTheDocument(),
 		);
 		await user.click(screen.getByRole("button", { name: "Back" }));
 		expect(screen.getByRole("textbox", { name: "Event Name" })).toHaveValue(

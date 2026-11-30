@@ -9,9 +9,10 @@ import {
   SelectTrigger as UiSelectTrigger,
   SelectValue as UiSelectValue,
 } from "@ui-sdk/react/select"
-import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import type * as React from "react"
 
+import { Icon } from "@/components/ui/icon"
+import { chosenItem } from "@/lib/chosen-item"
 import { cn } from "@/lib/utils"
 
 function SelectValue({
@@ -23,7 +24,7 @@ function SelectValue({
   return (
     <UiSelectValue
       className={cn(
-        "line-clamp-1 flex items-center gap-1.5 data-placeholder:text-muted-foreground",
+        "line-clamp-1 flex items-center gap-1.5 data-placeholder:opacity-55",
         className
       )}
       {...props}
@@ -33,28 +34,26 @@ function SelectValue({
 
 function SelectTrigger({
   className,
-  size = "default",
   children,
   ...props
-}: Omit<React.ComponentProps<typeof UiSelectTrigger>, "className" | "children"> & {
+}: Omit<
+  React.ComponentProps<typeof UiSelectTrigger>,
+  "className" | "children"
+> & {
   className?: string
   children?: React.ReactNode
-  size?: "sm" | "default"
 }) {
   return (
     <UiSelectTrigger
-      data-size={size}
+      data-kit="select-trigger"
       className={cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "inline-flex w-fit items-center justify-between gap-2 whitespace-nowrap outline-none select-none disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className
       )}
       {...props}
     >
       {children}
-      <ChevronDownIcon
-        className="pointer-events-none size-4 text-muted-foreground"
-        aria-hidden="true"
-      />
+      <Icon name="chevron-down" size={14} />
     </UiSelectTrigger>
   )
 }
@@ -62,7 +61,7 @@ function SelectTrigger({
 function SelectContent({
   className,
   align = "start",
-  sideOffset = 6,
+  sideOffset = 10,
   children,
   ...props
 }: Omit<React.ComponentProps<typeof UiSelectContent>, "className"> & {
@@ -70,10 +69,11 @@ function SelectContent({
 }) {
   return (
     <UiSelectContent
+      data-kit="popup"
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 m-0 max-h-(--available-height) min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border-0 bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-h-[85dvh] data-[presentation=sheet]:rounded-t-2xl data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:p-2 data-[presentation=sheet]:transition-none motion-reduce:transition-none",
+        "z-60 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto outline-none",
         className
       )}
       {...props}
@@ -93,15 +93,17 @@ function SelectItem({
 }) {
   return (
     <UiSelectItem
+      data-kit="option"
+      {...chosenItem}
       className={cn(
-        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "justify-between data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}
     >
       <span className="truncate">{children}</span>
-      <UiSelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-        <CheckIcon className="size-4" aria-hidden="true" />
+      <UiSelectItemIndicator className="inline-flex shrink-0 items-center">
+        <Icon name="check" size={14} />
       </UiSelectItemIndicator>
     </UiSelectItem>
   )
@@ -121,10 +123,8 @@ function SelectGroupLabel({
 }) {
   return (
     <UiSelectGroupLabel
-      className={cn(
-        "px-2 py-1.5 text-xs font-medium text-muted-foreground",
-        className
-      )}
+      data-kit="label"
+      className={cn("px-2.5 py-1 text-[10px] opacity-60", className)}
       {...props}
     />
   )
@@ -138,7 +138,8 @@ function SelectSeparator({
 }) {
   return (
     <UiSelectSeparator
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      data-kit="separator"
+      className={cn("my-1 opacity-40", className)}
       {...props}
     />
   )

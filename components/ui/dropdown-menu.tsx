@@ -12,9 +12,10 @@ import {
   MenuSeparator as UiMenuSeparator,
   MenuTrigger as UiMenuTrigger,
 } from "@ui-sdk/react/menu"
-import { CheckIcon } from "lucide-react"
 import type * as React from "react"
 
+import { Icon } from "@/components/ui/icon"
+import { chosenItem } from "@/lib/chosen-item"
 import { cn } from "@/lib/utils"
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof UiMenu>) {
@@ -30,17 +31,18 @@ function DropdownMenuTrigger({
 function DropdownMenuContent({
   className,
   align = "start",
-  sideOffset = 6,
+  sideOffset = 10,
   ...props
 }: Omit<React.ComponentProps<typeof UiMenuContent>, "className"> & {
   className?: string
 }) {
   return (
     <UiMenuContent
+      data-kit="popup"
       sideOffset={sideOffset}
       align={align}
       className={cn(
-        "z-50 m-0 max-h-(--available-height) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border-0 bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 data-[presentation=sheet]:w-full data-[presentation=sheet]:max-h-[85dvh] data-[presentation=sheet]:rounded-t-2xl data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:p-2 data-[presentation=sheet]:transition-none motion-reduce:transition-none",
+        "z-60 max-h-(--available-height) overflow-x-hidden overflow-y-auto outline-none",
         className
       )}
       {...props}
@@ -50,21 +52,19 @@ function DropdownMenuContent({
 
 function DropdownMenuItem({
   className,
-  inset,
   variant = "default",
   ...props
 }: Omit<React.ComponentProps<typeof UiMenuItem>, "className"> & {
   className?: string
-  inset?: boolean
   variant?: "default" | "destructive"
 }) {
   return (
     <UiMenuItem
+      data-kit="option"
       destructive={variant === "destructive"}
-      data-inset={inset || undefined}
-      data-variant={variant}
+      {...chosenItem}
       className={cn(
-        "group/dropdown-menu-item relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-inset:pl-7 data-destructive:text-destructive data-destructive:data-highlighted:bg-destructive/10 data-destructive:data-highlighted:text-destructive dark:data-destructive:data-highlighted:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}
@@ -91,15 +91,17 @@ function DropdownMenuRadioItem({
 }) {
   return (
     <UiMenuRadioItem
+      data-kit="option"
+      {...chosenItem}
       className={cn(
-        "relative flex cursor-default items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "justify-between data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <UiMenuItemIndicator className="flex size-4 shrink-0 items-center justify-center">
-        <CheckIcon className="size-4" aria-hidden="true" />
+      <UiMenuItemIndicator className="inline-flex shrink-0 items-center">
+        <Icon name="check" size={14} />
       </UiMenuItemIndicator>
     </UiMenuRadioItem>
   )
@@ -118,15 +120,17 @@ function DropdownMenuCheckboxItem({
 }) {
   return (
     <UiMenuCheckboxItem
+      data-kit="option"
+      {...chosenItem}
       className={cn(
-        "relative flex cursor-default items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "justify-between data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <UiMenuItemIndicator className="flex size-4 shrink-0 items-center justify-center">
-        <CheckIcon className="size-4" aria-hidden="true" />
+      <UiMenuItemIndicator className="inline-flex shrink-0 items-center">
+        <Icon name="check" size={14} />
       </UiMenuItemIndicator>
     </UiMenuCheckboxItem>
   )
@@ -160,10 +164,8 @@ function DropdownMenuGroupLabel({
 }) {
   return (
     <UiMenuGroupLabel
-      className={cn(
-        "px-2 py-1.5 text-xs font-medium text-muted-foreground",
-        className
-      )}
+      data-kit="label"
+      className={cn("px-2.5 py-1 text-[10px] opacity-60", className)}
       {...props}
     />
   )
@@ -177,7 +179,8 @@ function DropdownMenuSeparator({
 }) {
   return (
     <UiMenuSeparator
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      data-kit="separator"
+      className={cn("my-1 opacity-40", className)}
       {...props}
     />
   )

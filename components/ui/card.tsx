@@ -1,25 +1,44 @@
-import * as React from "react"
+import type * as React from "react"
 
 import { cn } from "@/lib/utils"
 
 function Card({
+  title,
+  description,
+  action,
+  children,
+  footer,
   className,
-  size = "default",
-  ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+  id,
+}: {
+  title?: string
+  description?: string
+  action?: React.ReactNode
+  children: React.ReactNode
+  footer?: React.ReactNode
+  className?: string
+  id?: string
+}) {
   return (
-    <div
-      data-slot="card"
-      data-size={size}
-      className={cn(
-        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
-        className
+    <section
+      id={id}
+      data-kit="card"
+      aria-label={title}
+      className={cn(className)}
+    >
+      {(title || description || action) && (
+        <header data-kit="card-header">
+          <div className="min-w-0">
+            {title && <h3 data-kit="card-title">{title}</h3>}
+            {description && <p data-kit="card-description">{description}</p>}
+          </div>
+          {action}
+        </header>
       )}
-      {...props}
-    />
+      <div data-kit="card-body">{children}</div>
+      {footer && <footer data-kit="card-footer">{footer}</footer>}
+    </section>
   )
 }
 
-export {
-  Card,
-}
+export { Card }

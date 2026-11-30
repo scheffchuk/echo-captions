@@ -9,9 +9,10 @@ import {
   CommandList as UiCommandList,
   CommandSeparator as UiCommandSeparator,
 } from "@ui-sdk/react/command"
-import { CheckIcon, SearchIcon } from "lucide-react"
 import type * as React from "react"
 
+import { Icon } from "@/components/ui/icon"
+import { chosenItem } from "@/lib/chosen-item"
 import { cn } from "@/lib/utils"
 
 function Command({
@@ -22,10 +23,8 @@ function Command({
 }) {
   return (
     <UiCommand
-      className={cn(
-        "flex size-full flex-col overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground",
-        className
-      )}
+      data-kit="command"
+      className={cn("flex size-full flex-col gap-2 overflow-visible", className)}
       {...props}
     />
   )
@@ -38,20 +37,21 @@ function CommandInput({
   className?: string
 }) {
   return (
-    <div data-slot="command-input-wrapper" className="p-1 pb-1.5">
-      <div className="flex h-8 w-full items-center gap-2 rounded-lg border border-input/40 bg-input/30 px-2.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
-        <SearchIcon
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <UiCommandInput
-          className={cn(
-            "w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-            className
-          )}
-          {...props}
-        />
-      </div>
+    <div data-kit="input-group" className="w-full">
+      <span
+        data-kit="input-addon"
+        className="inline-flex shrink-0 items-center pl-2.5"
+      >
+        <Icon name="search" size={14} />
+      </span>
+      <UiCommandInput
+        data-kit="input"
+        className={cn(
+          "h-9 w-full outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          className
+        )}
+        {...props}
+      />
     </div>
   )
 }
@@ -64,8 +64,9 @@ function CommandList({
 }) {
   return (
     <UiCommandList
+      data-kit="command-list"
       className={cn(
-        "no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
+        "no-scrollbar max-h-60 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
         className
       )}
       {...props}
@@ -81,7 +82,8 @@ function CommandEmpty({
 }) {
   return (
     <UiCommandEmpty
-      className={cn("py-6 text-center text-sm text-muted-foreground", className)}
+      data-kit="empty"
+      className={cn("py-4 text-center text-xs text-muted-foreground", className)}
       {...props}
     />
   )
@@ -95,7 +97,7 @@ function CommandGroup({
 }) {
   return (
     <UiCommandGroup
-      className={cn("overflow-hidden p-1 text-foreground", className)}
+      className={cn("grid gap-0.5 overflow-hidden", className)}
       {...props}
     />
   )
@@ -109,10 +111,8 @@ function CommandGroupLabel({
 }) {
   return (
     <UiCommandGroupLabel
-      className={cn(
-        "px-2 py-1.5 text-xs font-medium text-muted-foreground",
-        className
-      )}
+      data-kit="label"
+      className={cn("px-2 py-1 text-[10px] text-muted-foreground", className)}
       {...props}
     />
   )
@@ -122,20 +122,27 @@ function CommandItem({
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof UiCommandItem>, "className" | "children"> & {
+}: Omit<
+  React.ComponentProps<typeof UiCommandItem>,
+  "className" | "children"
+> & {
   className?: string
   children?: React.ReactNode
 }) {
   return (
     <UiCommandItem
+      data-kit="option"
+      {...chosenItem}
       className={cn(
-        "group/command-item relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/command-item flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-xs uppercase tracking-wider outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-primary data-highlighted:text-primary-foreground",
         className
       )}
       {...props}
     >
       {children}
-      <CheckIcon className="ml-auto opacity-0 group-data-[checked=true]/command-item:opacity-100" />
+      <span className="ml-auto opacity-0 group-data-[checked=true]/command-item:opacity-100">
+        <Icon name="check" size={14} />
+      </span>
     </UiCommandItem>
   )
 }
@@ -162,7 +169,8 @@ function CommandSeparator({
 }) {
   return (
     <UiCommandSeparator
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      data-kit="separator"
+      className={cn("my-1", className)}
       {...props}
     />
   )

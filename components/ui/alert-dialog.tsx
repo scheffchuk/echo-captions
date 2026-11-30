@@ -9,7 +9,7 @@ import {
 } from "@ui-sdk/react/alert-dialog"
 import type * as React from "react"
 
-import { type Button, buttonVariants } from "@/components/ui/button"
+import type { ButtonTone } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 function AlertDialog({
@@ -32,10 +32,8 @@ function AlertDialogBackdrop({
 }) {
   return (
     <UiAlertDialogBackdrop
-      className={cn(
-        "fixed inset-0 z-50 bg-black/15 transition-opacity duration-150 supports-backdrop-filter:backdrop-blur-xs data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      data-kit="backdrop"
+      className={cn(className)}
       {...props}
     />
   )
@@ -43,23 +41,23 @@ function AlertDialogBackdrop({
 
 function AlertDialogContent({
   className,
-  size = "default",
+  children,
   ...props
-}: Omit<React.ComponentProps<typeof UiAlertDialogContent>, "className"> & {
+}: Omit<
+  React.ComponentProps<typeof UiAlertDialogContent>,
+  "className" | "children"
+> & {
   className?: string
-  size?: "default" | "sm"
+  children?: React.ReactNode
 }) {
   return (
     <>
       <AlertDialogBackdrop />
-      <UiAlertDialogContent
-        data-size={size}
-        className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 m-0 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-popover-foreground ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 motion-reduce:transition-none",
-          className
-        )}
-        {...props}
-      />
+      <UiAlertDialogContent data-kit="dialog" {...props}>
+        <div data-kit="dialog-surface" className={cn(className)}>
+          {children}
+        </div>
+      </UiAlertDialogContent>
     </>
   )
 }
@@ -71,10 +69,7 @@ function AlertDialogHeader({
   return (
     <div
       data-slot="alert-dialog-header"
-      className={cn(
-        "grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left",
-        className
-      )}
+      className={cn(className)}
       {...props}
     />
   )
@@ -87,10 +82,8 @@ function AlertDialogFooter({
   return (
     <div
       data-slot="alert-dialog-footer"
-      className={cn(
-        "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
-        className
-      )}
+      data-kit="actions"
+      className={cn(className)}
       {...props}
     />
   )
@@ -104,7 +97,8 @@ function AlertDialogTitle({
 }) {
   return (
     <UiAlertDialogTitle
-      className={cn("font-heading text-base font-medium", className)}
+      data-kit="dialog-title"
+      className={cn(className)}
       {...props}
     />
   )
@@ -118,10 +112,8 @@ function AlertDialogDescription({
 }) {
   return (
     <UiAlertDialogDescription
-      className={cn(
-        "text-sm text-balance text-muted-foreground md:text-pretty *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-        className
-      )}
+      data-kit="dialog-description"
+      className={cn(className)}
       {...props}
     />
   )
@@ -129,18 +121,19 @@ function AlertDialogDescription({
 
 function AlertDialogAction({
   className,
-  variant = "default",
-  size = "default",
+  tone = "primary",
   value = "confirm",
   ...props
-}: Omit<React.ComponentProps<typeof UiAlertDialogClose>, "className"> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size"> & {
-    className?: string
-  }) {
+}: Omit<React.ComponentProps<typeof UiAlertDialogClose>, "className"> & {
+  tone?: ButtonTone
+  className?: string
+}) {
   return (
     <UiAlertDialogClose
+      data-kit="button"
+      data-tone={tone}
       value={value}
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(className)}
       {...props}
     />
   )
@@ -148,16 +141,17 @@ function AlertDialogAction({
 
 function AlertDialogCancel({
   className,
-  variant = "outline",
-  size = "default",
+  tone = "secondary",
   ...props
-}: Omit<React.ComponentProps<typeof UiAlertDialogClose>, "className"> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size"> & {
-    className?: string
-  }) {
+}: Omit<React.ComponentProps<typeof UiAlertDialogClose>, "className"> & {
+  tone?: ButtonTone
+  className?: string
+}) {
   return (
     <UiAlertDialogClose
-      className={cn(buttonVariants({ variant, size }), className)}
+      data-kit="button"
+      data-tone={tone}
+      className={cn(className)}
       {...props}
     />
   )

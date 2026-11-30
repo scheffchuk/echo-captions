@@ -8,9 +8,5 @@ export function OperatorChrome({
 	children: ReactNode;
 	className?: string;
 }) {
-	return (
-		<div className={cn("relative min-h-dvh bg-background", className)}>
-			{children}
-		</div>
-	);
+	return <div className={cn("relative min-h-dvh", className)}>{children}</div>;
 }

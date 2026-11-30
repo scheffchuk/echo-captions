@@ -2,17 +2,10 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { Predicate } from "effect";
-import {
-	CalendarIcon,
-	Check,
-	ChevronLeft,
-	ChevronRight,
-	Plus,
-	X,
-} from "lucide-react";
 import { useState } from "react";
 import { LabelWithHint } from "@/components/label-with-hint";
 import { TranslationMappingsField } from "@/components/translation-mappings-field";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -34,6 +27,7 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -42,6 +36,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import { getPublicConvexError } from "@/lib/expected-errors";
@@ -371,6 +366,7 @@ export function CreateEventFormView({
 	};
 
 	const isLastStep = currentStep === STEPS.length - 1;
+	const progressPercent = Math.round(((currentStep + 1) / STEPS.length) * 100);
 
 	return (
 		<Dialog
@@ -384,136 +380,112 @@ export function CreateEventFormView({
 			<DialogTrigger
 				render={
 					<Button
-						variant={triggerVariant === "outline" ? "outline" : undefined}
-						className={
-							triggerVariant === "primary"
-								? "bg-echo-live text-echo-live-foreground hover:bg-echo-live/90"
-								: undefined
-						}
+						tone={triggerVariant === "outline" ? "secondary" : "primary"}
+						size={triggerVariant === "outline" ? "sm" : "default"}
 					/>
 				}
 			>
-				<Plus className="size-4" />
+				<Icon name="plus" size={14} />
 				New event
 			</DialogTrigger>
-			<DialogContent
-				className="gap-0 overflow-hidden p-0 sm:max-w-xl"
-				showCloseButton={false}
-			>
-				<div>
-					<div className="relative px-8 py-4">
+			<DialogContent className="gap-4" showCloseButton={false}>
+				<div className="space-y-3">
+					<div className="flex items-start justify-between gap-4">
 						<div
 							key={currentStep}
 							aria-live="polite"
 							aria-atomic="true"
-							className={cn(
-								"flex max-w-[calc(100%-6.5rem)] flex-col gap-2",
-								stepEnterClass(),
-							)}
+							className={cn("min-w-0 flex-1 space-y-1", stepEnterClass())}
 							style={{ animationTimingFunction: STEP_EASE }}
 						>
-							<DialogTitle className="text-title">
-								{STEPS[currentStep].title}
-							</DialogTitle>
+							<DialogTitle>{STEPS[currentStep].title}</DialogTitle>
 							<DialogDescription>
 								{STEPS[currentStep].description}
 							</DialogDescription>
 						</div>
-						<div className="absolute top-4 right-4 flex items-center gap-2">
-							<Progress
-								value={currentStep + 1}
-								min={1}
-								max={STEPS.length}
-								aria-label={`Step ${currentStep + 1} of ${STEPS.length}`}
+						<DialogClose
+							data-kit="button"
+							data-tone="ghost"
+							data-size="icon-sm"
+							aria-label="Close"
+						>
+							<Icon name="close" size={14} />
+							<span className="sr-only">Close</span>
+						</DialogClose>
+					</div>
+					<Progress
+						label={`Step ${currentStep + 1} of ${STEPS.length}`}
+						value={progressPercent}
+					/>
+				</div>
+
+				<Separator />
+
+				<div className="relative">
+					<form.Subscribe selector={(state) => state.isSubmitting}>
+						{(isSubmitting) => (
+							<fieldset
+								disabled={isSubmitting}
+								className="m-0 min-w-0 border-0 p-0"
 							>
-								{STEPS.map((step, index) => (
-									<div
-										key={step.title}
-										aria-hidden
-										className={cn(
-											"h-2 rounded-full transition-[width,background-color] duration-200 ease-out",
-											currentStep === index
-												? "w-8 bg-echo-live"
-												: "w-2 bg-muted",
-										)}
-									/>
-								))}
-							</Progress>
-							<DialogClose className="rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
-								<X />
-								<span className="sr-only">Close</span>
-							</DialogClose>
-						</div>
-					</div>
+								<StepPanel step={currentStep} direction={direction}>
+									{currentStep === 0 && <StepEventDetails form={form} />}
+									{currentStep === 1 && <StepLanguages form={form} />}
+								</StepPanel>
+							</fieldset>
+						)}
+					</form.Subscribe>
+				</div>
 
-					<div className="relative overflow-hidden border-y">
-						<form.Subscribe selector={(state) => state.isSubmitting}>
-							{(isSubmitting) => (
-								<fieldset
-									disabled={isSubmitting}
-									className="m-0 min-w-0 border-0"
+				<Separator />
+
+				<div className="flex flex-col gap-3">
+					<form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+						{(submitError) => {
+							const message = getFormErrorMessage(submitError);
+
+							return message ? (
+								<Alert tone="danger" title="Error">
+									{message}
+								</Alert>
+							) : null;
+						}}
+					</form.Subscribe>
+					<form.Subscribe selector={(state) => state.isSubmitting}>
+						{(isSubmitting) => (
+							<div className="flex items-center justify-between gap-3">
+								<Button
+									tone="secondary"
+									size="sm"
+									type="button"
+									onClick={prevStep}
+									disabled={currentStep === 0 || isSubmitting}
 								>
-									<div className="px-8 py-4">
-										<StepPanel step={currentStep} direction={direction}>
-											{currentStep === 0 && <StepEventDetails form={form} />}
-											{currentStep === 1 && <StepLanguages form={form} />}
-										</StepPanel>
-									</div>
-								</fieldset>
-							)}
-						</form.Subscribe>
-					</div>
-
-					<div className="flex flex-col gap-4 px-8 py-4">
-						<form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-							{(submitError) => {
-								const message = getFormErrorMessage(submitError);
-
-								return message ? (
-									<p role="alert" className="text-sm text-destructive">
-										{message}
-									</p>
-								) : null;
-							}}
-						</form.Subscribe>
-						<form.Subscribe selector={(state) => state.isSubmitting}>
-							{(isSubmitting) => (
-								<div className="flex items-center justify-between">
-									<Button
-										variant="secondary"
-										type="button"
-										onClick={prevStep}
-										disabled={currentStep === 0 || isSubmitting}
-									>
-										<ChevronLeft className="size-4" />
-										Back
-									</Button>
-									<Button
-										type="button"
-										onClick={() => void nextStep()}
-										disabled={isSubmitting}
-										className={
-											isLastStep
-												? "bg-echo-live text-echo-live-foreground hover:bg-echo-live/90"
-												: undefined
-										}
-									>
-										{isLastStep ? (
-											<>
-												{isSubmitting ? "Creating…" : "Create event"}
-												<Check className="size-4" />
-											</>
-										) : (
-											<>
-												Next
-												<ChevronRight className="size-4" />
-											</>
-										)}
-									</Button>
-								</div>
-							)}
-						</form.Subscribe>
-					</div>
+									<Icon name="prev" size={14} />
+									Back
+								</Button>
+								<Button
+									type="button"
+									tone="primary"
+									size="sm"
+									onClick={() => void nextStep()}
+									disabled={isSubmitting}
+								>
+									{isLastStep ? (
+										<>
+											{isSubmitting ? "Creating…" : "Create event"}
+											<Icon name="check" size={14} />
+										</>
+									) : (
+										<>
+											Next
+											<Icon name="next" size={14} />
+										</>
+									)}
+								</Button>
+							</div>
+						)}
+					</form.Subscribe>
 				</div>
 			</DialogContent>
 		</Dialog>
@@ -598,24 +570,22 @@ function EventDateField({
 					render={
 						<Button
 							id={name}
-							variant="outline"
-							className={cn(
-								"w-full justify-start text-left font-normal",
-								!value && "text-muted-foreground",
-							)}
+							tone="secondary"
+							size="sm"
+							className="w-full justify-start"
 						/>
 					}
 				>
-					<CalendarIcon className="mr-2 size-4" />
+					<Icon name="calendar" size={14} />
 					{value ? (
 						value.toLocaleDateString(undefined, {
 							dateStyle: "long",
 						})
 					) : (
-						<span>Pick a date</span>
+						<span className="opacity-60">Pick a date</span>
 					)}
 				</PopoverTrigger>
-				<PopoverContent className="w-auto p-0" align="start">
+				<PopoverContent className="w-auto p-3" align="start">
 					<Calendar
 						selected={value}
 						onSelect={(next) => {
@@ -662,7 +632,7 @@ function StepLanguages({ form }: { form: CreateEventFormApi }) {
 						};
 
 						return (
-							<div className="space-y-6">
+							<div className="space-y-5">
 								<Field>
 									<LabelWithHint
 										label="Spoken languages"
@@ -688,8 +658,8 @@ function StepLanguages({ form }: { form: CreateEventFormApi }) {
 									</FieldError>
 								</Field>
 
-								<div className="space-y-3 rounded-xl bg-muted/40 px-4 py-3">
-									<p className="text-sm text-muted-foreground text-pretty">
+								<div data-session-strip className="space-y-3 p-3.5">
+									<p className="font-sans text-xs text-muted-foreground text-pretty">
 										Audience will read{" "}
 										<span className="font-medium text-foreground">
 											{audienceSummary || "your spoken languages"}
@@ -700,16 +670,14 @@ function StepLanguages({ form }: { form: CreateEventFormApi }) {
 									{!showAudienceExtras ? (
 										<Button
 											type="button"
-											variant="ghost"
-											size="sm"
-											className="h-auto px-0 text-echo-live hover:bg-transparent hover:text-echo-live/80"
+											tone="link"
 											onClick={() => setShowAudienceExtras(true)}
 										>
 											Add another audience language
 										</Button>
 									) : (
 										<div className="space-y-3">
-											<p className="text-sm font-medium">
+											<p data-kit="label" className="text-muted-foreground">
 												Also offer captions in
 											</p>
 											{quickAudience.length > 0 ? (
@@ -719,11 +687,10 @@ function StepLanguages({ form }: { form: CreateEventFormApi }) {
 															key={code}
 															type="button"
 															size="sm"
-															variant="outline"
-															className="border-dashed"
+															tone="secondary"
 															onClick={() => addExtra(code)}
 														>
-															<Plus className="size-4" />
+															<Icon name="plus" size={12} />
 															{getCommonLanguageName(code)}
 														</Button>
 													))}
@@ -792,19 +759,15 @@ function LanguageChips({
 		<div className="flex flex-wrap items-center gap-2">
 			{addButton}
 			{selected.map((code) => (
-				<Badge
-					key={code}
-					variant="secondary"
-					className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
-				>
+				<Badge key={code} tone="info" className="gap-1.5 py-1 pr-1.5 pl-2.5">
 					{getCommonLanguageName(code)}
 					<button
 						type="button"
-						className="inline-flex size-4 items-center justify-center hover:text-destructive"
+						className="inline-flex size-4 items-center justify-center rounded-xs opacity-70 hover:text-destructive hover:opacity-100"
 						aria-label={`Remove ${getCommonLanguageName(code)}`}
 						onClick={() => onRemove(code)}
 					>
-						<X className="size-3.5" />
+						<Icon name="close" size={12} />
 					</button>
 				</Badge>
 			))}
@@ -831,18 +794,12 @@ function AddLanguageButton({
 		<Popover open={open} onOpenChange={setOpen} modal>
 			<PopoverTrigger
 				disabled={disabled || available.length === 0}
-				render={
-					<Button
-						variant="outline"
-						size="sm"
-						className="border-dashed text-muted-foreground"
-					/>
-				}
+				render={<Button tone="secondary" size="sm" />}
 			>
-				<Plus className="size-4" />
+				<Icon name="plus" size={12} />
 				Add language
 			</PopoverTrigger>
-			<PopoverContent className="w-56 p-0" align="start">
+			<PopoverContent className="w-60 p-2" align="start">
 				<Command
 					onAction={(code) => {
 						onAdd(code);

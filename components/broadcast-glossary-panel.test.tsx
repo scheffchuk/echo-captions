@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
@@ -125,7 +131,9 @@ describe("BroadcastGlossaryPanel", () => {
 		await user.click(screen.getByRole("button", { name: "Save glossary" }));
 
 		expect(
-			screen.getByText("Complete this mapping or remove the row."),
+			within(screen.getByRole("dialog")).getByText(
+				"Complete this mapping or remove the row.",
+			),
 		).toBeInTheDocument();
 		expect(updateMappings).not.toHaveBeenCalled();
 	});

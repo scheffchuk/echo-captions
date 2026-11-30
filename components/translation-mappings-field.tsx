@@ -1,7 +1,7 @@
-import { Plus, X } from "lucide-react";
 import { LabelWithHint } from "@/components/label-with-hint";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -65,7 +65,7 @@ export function TranslationMappingsField({
 				hint="How a term should translate into each language."
 			/>
 			{mappings.length === 0 ? (
-				<p className="text-sm text-muted-foreground">
+				<p className="font-sans text-xs text-muted-foreground">
 					Optional. Add domain terms, or create the event without a glossary.
 				</p>
 			) : null}
@@ -74,10 +74,10 @@ export function TranslationMappingsField({
 					{globalIssues.map((item) => issueMessages[item.code]).join(" ")}
 				</FieldError>
 			) : null}
-			<div className="space-y-4">
+			<div className="space-y-3">
 				{mappings.map((mapping) => (
 					<div key={mapping.id} className="space-y-1">
-						<div className="flex items-center gap-2">
+						<div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_136px_minmax(0,1fr)_auto] sm:items-center">
 							<Input
 								placeholder="e.g. shici"
 								value={mapping.term}
@@ -100,10 +100,7 @@ export function TranslationMappingsField({
 									})
 								}
 							>
-								<SelectTrigger
-									aria-label="Target language"
-									className="w-[140px] shrink-0"
-								>
+								<SelectTrigger aria-label="Target language" className="w-full">
 									<SelectValue placeholder="Language" />
 								</SelectTrigger>
 								<SelectContent>
@@ -128,16 +125,16 @@ export function TranslationMappingsField({
 							/>
 							<Button
 								type="button"
-								variant="ghost"
-								size="icon"
-								className="shrink-0"
+								tone="ghost"
+								size="icon-sm"
+								className="justify-self-end sm:justify-self-auto"
 								disabled={disabled}
 								aria-label="Remove mapping"
 								onClick={() =>
 									onChange(mappings.filter((row) => row.id !== mapping.id))
 								}
 							>
-								<X className="size-4" />
+								<Icon name="close" size={14} />
 							</Button>
 						</div>
 						<FieldError>
@@ -150,7 +147,7 @@ export function TranslationMappingsField({
 				))}
 				<Button
 					type="button"
-					variant="outline"
+					tone="secondary"
 					size="sm"
 					disabled={disabled || audienceCodes.length === 0}
 					title={
@@ -170,7 +167,7 @@ export function TranslationMappingsField({
 						])
 					}
 				>
-					<Plus className="size-4" />
+					<Icon name="plus" size={12} />
 					Add mapping
 				</Button>
 			</div>

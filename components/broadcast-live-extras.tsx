@@ -1,4 +1,4 @@
-import { BookText, Check, Copy, MoreHorizontal, QrCode } from "lucide-react";
+import { BookText, Copy, QrCode } from "lucide-react";
 import { useState } from "react";
 import { BroadcastGlossaryPanel } from "@/components/broadcast-glossary-panel";
 import { LazyQRCode } from "@/components/lazy-qr-code";
@@ -10,6 +10,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { Display } from "@/components/ui/display";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -17,6 +18,7 @@ import {
 	DropdownMenuItemIcon,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Icon } from "@/components/ui/icon";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getViewerUrl } from "@/lib/viewer-url";
@@ -54,30 +56,29 @@ export function BroadcastLiveExtras({
 				<DropdownMenuTrigger
 					render={
 						<Button
-							variant="outline"
+							tone="secondary"
 							size="sm"
-							className="gap-1.5"
 							aria-label="More session tools"
 						/>
 					}
 				>
-					<MoreHorizontal className="size-4" />
+					<Icon name="more" size={14} />
 					More
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end">
 					<DropdownMenuItem value="copy-link" onSelect={() => void copyLink()}>
 						<DropdownMenuItemIcon>
 							{copied ? (
-								<Check className="size-4" />
+								<Icon name="check" size={14} />
 							) : (
-								<Copy className="size-4" />
+								<Copy className="size-3.5" />
 							)}
 						</DropdownMenuItemIcon>
 						{copied ? "Copied" : "Copy link"}
 					</DropdownMenuItem>
 					<DropdownMenuItem value="qr-code" onSelect={() => setQrOpen(true)}>
 						<DropdownMenuItemIcon>
-							<QrCode className="size-4" />
+							<QrCode className="size-3.5" />
 						</DropdownMenuItemIcon>
 						QR code
 					</DropdownMenuItem>
@@ -86,7 +87,7 @@ export function BroadcastLiveExtras({
 						onSelect={() => setGlossaryOpen(true)}
 					>
 						<DropdownMenuItemIcon>
-							<BookText className="size-4" />
+							<BookText className="size-3.5" />
 						</DropdownMenuItemIcon>
 						Glossary
 					</DropdownMenuItem>
@@ -94,16 +95,18 @@ export function BroadcastLiveExtras({
 			</DropdownMenu>
 
 			<Dialog open={qrOpen} onOpenChange={setQrOpen} presentation="auto">
-				<DialogContent className="max-w-xs">
+				<DialogContent width="xs">
 					<DialogHeader>
 						<DialogTitle>Viewer QR code</DialogTitle>
 						<DialogDescription>
 							Audience can scan this to open captions.
 						</DialogDescription>
 					</DialogHeader>
-					<div className="flex justify-center py-2">
-						{qrOpen ? <LazyQRCode value={viewerUrl} size={180} /> : null}
-					</div>
+					<Display aspect="auto" label="Scan to follow">
+						<div className="flex justify-center bg-white p-5">
+							{qrOpen ? <LazyQRCode value={viewerUrl} size={180} /> : null}
+						</div>
+					</Display>
 				</DialogContent>
 			</Dialog>
 

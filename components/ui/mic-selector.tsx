@@ -86,18 +86,15 @@ export function MicSelector({
 				disabled={loading || disabled}
 				render={
 					<Button
-						variant="ghost"
+						tone="secondary"
 						size="sm"
-						className={cn(
-							"hover:bg-accent flex w-auto shrink cursor-pointer items-center gap-1.5 px-2",
-							className,
-						)}
+						className={cn("gap-1.5", className)}
 						aria-label={`Microphone: ${currentDevice.label}`}
 					/>
 				}
 			>
-				<Mic className="h-4 w-4 shrink-0" />
-				<ChevronsUpDown className="h-3 w-3 shrink-0" />
+				<Mic className="size-3.5 shrink-0" />
+				<ChevronsUpDown className="size-3 shrink-0 opacity-60" />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="center" side="top" className="w-72">
 				{loading ? (

@@ -1,12 +1,11 @@
-import { cn } from "@/lib/utils"
-
-function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+function Skeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div
-      data-slot="skeleton"
-      className={cn("animate-pulse rounded-md bg-muted", className)}
-      {...props}
-    />
+    <div data-kit="skeleton" aria-busy="true" aria-label="Loading">
+      <span data-kit="skeleton-block" data-shape="circle" />
+      {Array.from({ length: lines }, (_, index) => (
+        <span key={index} data-kit="skeleton-block" style={{ width: `${90 - index * 18}%` }} />
+      ))}
+    </div>
   )
 }
 
