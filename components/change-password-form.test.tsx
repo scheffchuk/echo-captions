@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChangePasswordForm } from "./change-password-form";
@@ -13,7 +19,8 @@ describe("ChangePasswordForm", () => {
 	it("rejects short passwords before calling the auth action", async () => {
 		const onChangePassword = vi.fn();
 		const user = userEvent.setup();
-		render(
+
+		const { container } = render(
 			<ChangePasswordForm
 				onChangePassword={onChangePassword}
 				onDone={vi.fn()}
@@ -28,7 +35,7 @@ describe("ChangePasswordForm", () => {
 		await user.click(screen.getByRole("button", { name: "Save password" }));
 
 		expect(
-			screen.getAllByText("Password must be at least 8 characters"),
+			within(container).getAllByText("Password must be at least 8 characters"),
 		).toHaveLength(2);
 		expect(onChangePassword).not.toHaveBeenCalled();
 	});
@@ -63,7 +70,8 @@ describe("ChangePasswordForm", () => {
 			.mockRejectedValue(new Error("Invalid credentials"));
 
 		const user = userEvent.setup();
-		render(
+
+		const { container } = render(
 			<ChangePasswordForm
 				onChangePassword={onChangePassword}
 				onDone={vi.fn()}
@@ -76,7 +84,9 @@ describe("ChangePasswordForm", () => {
 
 		await waitFor(() =>
 			expect(
-				screen.getByText("That email or password wasn’t recognized."),
+				within(container).getByText(
+					"That email or password wasn’t recognized.",
+				),
 			).toBeInTheDocument(),
 		);
 	});
