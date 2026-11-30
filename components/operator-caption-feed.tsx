@@ -30,9 +30,9 @@ export function OperatorCaptionFeed({
 				return (
 					<Button
 						type="button"
-						variant="ghost"
+						tone="ghost"
 						size="sm"
-						className="mt-1 text-muted-foreground"
+						className="mt-1"
 						disabled={retrying}
 						aria-label="Retry caption"
 						onClick={() => {

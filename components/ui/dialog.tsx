@@ -7,10 +7,9 @@ import {
   DialogTitle as UiDialogTitle,
   DialogTrigger as UiDialogTrigger,
 } from "@ui-sdk/react/dialog"
-import { XIcon } from "lucide-react"
 import type * as React from "react"
 
-import { buttonVariants } from "@/components/ui/button"
+import { Icon } from "@/components/ui/icon"
 import { cn } from "@/lib/utils"
 
 function Dialog({ ...props }: React.ComponentProps<typeof UiDialog>) {
@@ -37,10 +36,8 @@ function DialogBackdrop({
 }) {
   return (
     <UiDialogBackdrop
-      className={cn(
-        "fixed inset-0 z-50 bg-black/15 transition-opacity duration-150 supports-backdrop-filter:backdrop-blur-xs data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      data-kit="backdrop"
+      className={cn(className)}
       {...props}
     />
   )
@@ -50,35 +47,41 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  width,
   ...props
-}: Omit<React.ComponentProps<typeof UiDialogContent>, "className" | "children"> & {
+}: Omit<
+  React.ComponentProps<typeof UiDialogContent>,
+  "className" | "children"
+> & {
   className?: string
   children?: React.ReactNode
   showCloseButton?: boolean
+  width?: "sm" | "xs"
 }) {
   return (
     <>
       <DialogBackdrop />
-      <UiDialogContent
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 m-0 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 sm:max-w-sm data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 data-[presentation=sheet]:static data-[presentation=sheet]:max-w-none data-[presentation=sheet]:translate-x-0 data-[presentation=sheet]:translate-y-0 data-[presentation=sheet]:rounded-b-none data-[presentation=sheet]:transition-none motion-reduce:transition-none",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        {showCloseButton && (
-          <UiDialogClose
-            aria-label="Close"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon-sm" }),
-              "absolute top-2 right-2"
-            )}
-          >
-            <XIcon aria-hidden="true" />
-            <span className="sr-only">Close</span>
-          </UiDialogClose>
-        )}
+      <UiDialogContent data-kit="dialog" {...props}>
+        <div
+          data-kit="dialog-surface"
+          data-size="panel"
+          data-width={width}
+          className={cn("gap-4", className)}
+        >
+          {children}
+          {showCloseButton && (
+            <UiDialogClose
+              data-kit="button"
+              data-tone="ghost"
+              data-size="icon-sm"
+              aria-label="Close"
+              className="absolute top-3 right-3"
+            >
+              <Icon name="close" size={14} />
+              <span className="sr-only">Close</span>
+            </UiDialogClose>
+          )}
+        </div>
       </UiDialogContent>
     </>
   )
@@ -88,7 +91,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-1 pr-8", className)}
       {...props}
     />
   )
@@ -105,15 +108,13 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
-        className
-      )}
+      data-kit="actions"
+      className={cn("mt-2 border-t border-border pt-4", className)}
       {...props}
     >
       {children}
       {showCloseButton && (
-        <UiDialogClose className={buttonVariants({ variant: "outline" })}>
+        <UiDialogClose data-kit="button" data-tone="secondary" data-size="sm">
           Close
         </UiDialogClose>
       )}
@@ -129,10 +130,8 @@ function DialogTitle({
 }) {
   return (
     <UiDialogTitle
-      className={cn(
-        "font-heading text-base leading-none font-medium",
-        className
-      )}
+      data-kit="dialog-title"
+      className={cn(className)}
       {...props}
     />
   )
@@ -146,10 +145,8 @@ function DialogDescription({
 }) {
   return (
     <UiDialogDescription
-      className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-        className
-      )}
+      data-kit="dialog-description"
+      className={cn(className)}
       {...props}
     />
   )

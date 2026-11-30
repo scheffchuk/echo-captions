@@ -1,15 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useConvex, useMutation, useQuery } from "convex/react";
-import {
-	Check,
-	Copy,
-	KeyRound,
-	Link2,
-	LogOut,
-	Plus,
-	Search,
-	Trash2,
-} from "lucide-react";
+import { Copy, KeyRound, Link2, LogOut } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import { EchoWordmark } from "@/components/echo-wordmark";
 import { LiveBadge } from "@/components/live-badge";
@@ -18,9 +9,10 @@ import {
 	SessionGridSkeleton,
 } from "@/components/loading-states";
 import { OperatorChrome } from "@/components/operator-chrome";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SoundToggle } from "@/components/theme-toggle";
 import {
 	AlertDialog,
+	AlertDialogAction,
 	AlertDialogCancel,
 	AlertDialogContent,
 	AlertDialogDescription,
@@ -36,8 +28,11 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog";
+import { Icon } from "@/components/ui/icon";
 import { Input, InputClear } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
+import { Lcd, LcdDigits } from "@/components/ui/lcd";
+import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -45,7 +40,6 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getPublicConvexError } from "@/lib/expected-errors";
 import { getCommonLanguageName } from "@/lib/languages";
 import { setCachedSessionId } from "@/lib/session-id-cache";
-import { cn } from "@/lib/utils";
 import { getViewerUrl } from "@/lib/viewer-url";
 import { useOperatorSessionActions } from "../src/lib/auth/operator";
 
@@ -104,17 +98,13 @@ function CreateEventLauncher({
 
 	const triggerButton = (
 		<Button
-			variant={triggerVariant === "outline" ? "outline" : undefined}
-			className={
-				triggerVariant === "primary"
-					? "bg-echo-live text-echo-live-foreground hover:bg-echo-live/90"
-					: undefined
-			}
+			tone={triggerVariant === "outline" ? "secondary" : "primary"}
+			size={triggerVariant === "outline" ? "sm" : "default"}
 			onPointerEnter={() => void loadCreateEventForm()}
 			onFocus={() => void loadCreateEventForm()}
 			onClick={() => setMounted(true)}
 		>
-			<Plus className="size-4" />
+			<Icon name="plus" size={14} />
 			New event
 		</Button>
 	);
@@ -201,7 +191,7 @@ function SessionActions({
 		<>
 			<Button
 				size="sm"
-				variant={compact ? "ghost" : "outline"}
+				tone={compact ? "ghost" : "secondary"}
 				disabled={deleting || link.state === "copying"}
 				onClick={() =>
 					void link.copy(
@@ -212,15 +202,15 @@ function SessionActions({
 				}
 			>
 				{link.state === "copied" ? (
-					<Check className="size-4" />
+					<Icon name="check" size={14} />
 				) : (
-					<Link2 className="size-4" />
+					<Link2 className="size-3.5" />
 				)}
 				<span className={labelClass}>Share</span>
 			</Button>
 			<Button
 				size="sm"
-				variant="ghost"
+				tone="ghost"
 				disabled={deleting || transcript.state === "copying"}
 				onClick={() =>
 					void transcript.copy(
@@ -234,20 +224,20 @@ function SessionActions({
 				}
 			>
 				{transcript.state === "copied" ? (
-					<Check className="size-4" />
+					<Icon name="check" size={14} />
 				) : (
-					<Copy className="size-4" />
+					<Copy className="size-3.5" />
 				)}
 				<span className={labelClass}>Transcript</span>
 			</Button>
 			<Button
 				size="sm"
-				variant="ghost"
-				className="text-muted-foreground hover:text-destructive"
+				tone="ghost"
+				className="hover:text-destructive"
 				disabled={deleting}
 				onClick={onDelete}
 			>
-				<Trash2 className="size-4" />
+				<Icon name="trash" size={14} />
 				<span className={compact ? "sr-only" : undefined}>Delete</span>
 			</Button>
 		</>
@@ -264,19 +254,27 @@ function LiveLaunchpad({
 	const cacheSession = () => setCachedSessionId(session.slug, session._id);
 
 	return (
-		<article className="flex flex-col gap-6 rounded-2xl bg-echo-live/8 p-6 ring-2 ring-echo-live/40 dark:bg-echo-live/15">
-			<div className="space-y-2">
-				<LiveBadge />
-				<h3 className="text-title text-balance">{session.title}</h3>
-				<p className="text-sm text-muted-foreground text-pretty">
-					{formatSessionMeta(session, { live: true })}
-				</p>
+		<article data-live-card className="flex flex-col gap-6 p-6">
+			<div className="flex flex-wrap items-start justify-between gap-4">
+				<div className="min-w-0 space-y-2">
+					<LiveBadge />
+					<h3 className="font-sans text-xl font-medium tracking-tight text-foreground text-balance">
+						{session.title}
+					</h3>
+					<p className="font-mono text-xs text-muted-foreground text-pretty">
+						{formatSessionMeta(session, { live: true })}
+					</p>
+				</div>
+				<Lcd tag="SIGNAL" size="sm">
+					ON AIR
+				</Lcd>
 			</div>
 
-			<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+			<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
 				<Button
+					tone="primary"
 					size="lg"
-					className="bg-echo-live text-echo-live-foreground hover:bg-echo-live/90 sm:min-w-56"
+					className="sm:min-w-48"
 					render={
 						<Link
 							to="/broadcast/$slug"
@@ -287,9 +285,10 @@ function LiveLaunchpad({
 						/>
 					}
 				>
+					<Icon name="play" size={14} />
 					Continue
 				</Button>
-				<div className="flex flex-wrap gap-2">{actions}</div>
+				<div className="flex flex-wrap items-center gap-2">{actions}</div>
 			</div>
 		</article>
 	);
@@ -305,7 +304,10 @@ function IdleSessionRow({
 	const cacheSession = () => setCachedSessionId(session.slug, session._id);
 
 	return (
-		<article className="flex flex-col gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/8 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+		<article
+			data-session-strip
+			className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+		>
 			<div className="min-w-0 space-y-1">
 				<Link
 					to="/broadcast/$slug"
@@ -313,18 +315,18 @@ function IdleSessionRow({
 					onPointerEnter={cacheSession}
 					onFocus={cacheSession}
 					onClick={cacheSession}
-					className="block truncate font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+					className="block truncate font-sans text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
 				>
 					{session.title}
 				</Link>
-				<p className="truncate text-xs text-muted-foreground">
+				<p className="truncate font-mono text-[11px] text-muted-foreground">
 					{formatSessionMeta(session)}
 				</p>
 			</div>
-			<div className="flex flex-wrap gap-1.5 sm:shrink-0">
+			<div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
 				<Button
 					size="sm"
-					variant="secondary"
+					tone="secondary"
 					render={
 						<Link
 							to="/broadcast/$slug"
@@ -388,6 +390,7 @@ export function Dashboard() {
 	const isLaunchpad = liveSessions.length > 0;
 	const primaryLive = liveSessions[0];
 	const otherLive = liveSessions.slice(1);
+	const totalCount = sortedSessions?.length ?? 0;
 
 	const confirmDelete = async () => {
 		if (!sessionToDelete) return;
@@ -420,48 +423,44 @@ export function Dashboard() {
 
 	return (
 		<OperatorChrome>
-			<main className="min-h-dvh p-4 md:p-8">
-				<div className="mx-auto max-w-3xl space-y-10">
-					<header className="flex items-start justify-between gap-4">
-						<EchoWordmark size="title" />
-						<div className="flex shrink-0 items-center gap-2">
-							<ThemeToggle />
-							<Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
-								<DialogTrigger render={<Button variant="outline" size="sm" />}>
-									<KeyRound className="size-4" />
-									<span className="sr-only sm:not-sr-only sm:ml-2">
-										Password
-									</span>
-								</DialogTrigger>
-								<DialogContent>
-									<DialogHeader>
-										<DialogTitle>Change password</DialogTitle>
-									</DialogHeader>
-									{passwordOpen ? (
-										<Suspense fallback={null}>
-											<LazyChangePasswordForm
-												onChangePassword={changePassword}
-												onDone={() => {
-													setPasswordOpen(false);
-													toast.success("Password updated");
-												}}
-											/>
-										</Suspense>
-									) : null}
-								</DialogContent>
-							</Dialog>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => void signOut()}
-							>
-								<LogOut className="size-4" />
-								<span className="sr-only sm:not-sr-only sm:ml-2">Sign out</span>
-							</Button>
-						</div>
-					</header>
+			<header data-hardware-bar className="sticky top-0 z-20 px-4 py-3 md:px-8">
+				<div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
+					<EchoWordmark size="title" />
+					<div className="flex shrink-0 items-center gap-2">
+						<SoundToggle />
+						<Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
+							<DialogTrigger render={<Button tone="secondary" size="sm" />}>
+								<KeyRound className="size-3.5" />
+								<span className="sr-only sm:not-sr-only">Password</span>
+							</DialogTrigger>
+							<DialogContent width="sm">
+								<DialogHeader>
+									<DialogTitle>Change password</DialogTitle>
+								</DialogHeader>
+								{passwordOpen ? (
+									<Suspense fallback={null}>
+										<LazyChangePasswordForm
+											onChangePassword={changePassword}
+											onDone={() => {
+												setPasswordOpen(false);
+												toast.success("Password updated");
+											}}
+										/>
+									</Suspense>
+								) : null}
+							</DialogContent>
+						</Dialog>
+						<Button tone="secondary" size="sm" onClick={() => void signOut()}>
+							<LogOut className="size-3.5" />
+							<span className="sr-only sm:not-sr-only">Sign out</span>
+						</Button>
+					</div>
+				</div>
+			</header>
 
-					<section className="min-w-0 space-y-5">
+			<main className="p-4 md:p-8">
+				<div className="mx-auto max-w-3xl space-y-8">
+					<section className="min-w-0 space-y-6">
 						{sessions === undefined ? (
 							<SessionGridSkeleton />
 						) : sessions === null ? null : sessions.length === 0 ? (
@@ -472,7 +471,10 @@ export function Dashboard() {
 							<>
 								{isLaunchpad && primaryLive ? (
 									<div className="space-y-4">
-										<div className="flex items-center justify-end">
+										<div className="flex items-center justify-between gap-4">
+											<span data-kit="label" className="text-muted-foreground">
+												Active broadcast
+											</span>
 											<CreateEventLauncher
 												triggerVariant="outline"
 												onCreated={showShare}
@@ -491,52 +493,65 @@ export function Dashboard() {
 										))}
 									</div>
 								) : (
-									<div className="flex items-center justify-between gap-4">
-										<h2 className="text-title">Events</h2>
+									<div className="flex flex-wrap items-center justify-between gap-4">
+										<div className="flex items-center gap-3">
+											<h2 className="font-mono text-base font-medium uppercase tracking-[0.08em]">
+												Events
+											</h2>
+											<Lcd size="sm">
+												<LcdDigits
+													value={String(totalCount).padStart(2, "0")}
+												/>
+											</Lcd>
+										</div>
 										<CreateEventLauncher onCreated={showShare} />
 									</div>
 								)}
 
 								{(idleSessions.length > 0 ||
 									searchQuery.trim() ||
-									(sortedSessions?.length ?? 0) > 3) && (
-									<div
-										className={cn(
-											"space-y-3",
-											isLaunchpad && "border-t border-border pt-8",
-										)}
-									>
-										{(sortedSessions?.length ?? 0) > 3 || searchQuery.trim() ? (
-											<div className="w-full sm:max-w-xs sm:ml-auto">
-												<InputGroup>
-													<InputGroupAddon>
-														<Search aria-hidden />
-													</InputGroupAddon>
-													<Input
-														type="search"
-														value={searchQuery}
-														onValueChange={(value) => setSearchQuery(value)}
-														placeholder="Search…"
-														aria-label="Search events"
-													/>
-													<InputClear
-														aria-label="Clear search"
-														className="mr-1"
-													/>
-												</InputGroup>
-											</div>
-										) : isLaunchpad ? (
-											<p className="text-sm font-medium text-muted-foreground">
-												Events
-											</p>
-										) : null}
+									totalCount > 3) && (
+									<div className="space-y-4">
+										{isLaunchpad ? <Separator /> : null}
+										<div className="flex flex-wrap items-center justify-between gap-3">
+											{isLaunchpad ? (
+												<span
+													data-kit="label"
+													className="text-muted-foreground"
+												>
+													Events ({idleSessions.length})
+												</span>
+											) : (
+												<span />
+											)}
+											{totalCount > 3 || searchQuery.trim() ? (
+												<div className="w-full sm:max-w-xs">
+													<InputGroup>
+														<InputGroupAddon>
+															<Icon name="search" size={14} />
+														</InputGroupAddon>
+														<Input
+															type="search"
+															value={searchQuery}
+															onValueChange={(value) => setSearchQuery(value)}
+															placeholder="Search…"
+															aria-label="Search events"
+														/>
+														<InputClear
+															aria-label="Clear search"
+															className="mr-1.5"
+														/>
+													</InputGroup>
+												</div>
+											) : null}
+										</div>
 
 										{idleSessions.length === 0 && searchQuery.trim() ? (
-											<p className="text-sm text-muted-foreground">
+											<p className="font-mono text-xs text-muted-foreground">
 												No matches.
 											</p>
 										) : (
-											<div className="flex flex-col gap-2">
+											<div className="flex flex-col gap-2.5">
 												{idleSessions.map((session) => (
 													<IdleSessionRow
 														key={session._id}
@@ -591,13 +606,16 @@ export function Dashboard() {
 							<AlertDialogCancel disabled={deletingSessionId !== null}>
 								Cancel
 							</AlertDialogCancel>
-							<Button
-								variant="destructive"
+							<AlertDialogAction
+								tone="danger"
 								disabled={deletingSessionId !== null}
-								onClick={() => void confirmDelete()}
+								onClick={(event) => {
+									event.preventDefault();
+									void confirmDelete();
+								}}
 							>
 								{deletingSessionId ? "Deleting…" : "Delete"}
-							</Button>
+							</AlertDialogAction>
 						</AlertDialogFooter>
 					</AlertDialogContent>
 				</AlertDialog>

@@ -1,4 +1,3 @@
-import { ChevronDown } from "lucide-react";
 import {
 	memo,
 	type ReactNode,
@@ -8,6 +7,7 @@ import {
 	useState,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import type { CaptionFeedItem } from "@/lib/caption-feed-items";
 import { getCommonLanguageName, segmentFontFamily } from "@/lib/languages";
 import { getSegmentDisplay } from "@/lib/segment-display";
@@ -283,7 +283,7 @@ export function CaptionFeed({
 					{onLoadOlder && (canLoadOlder || loadingMore) ? (
 						<Button
 							type="button"
-							variant="outline"
+							tone="secondary"
 							size="sm"
 							className="self-center"
 							disabled={loadingMore}
@@ -303,10 +303,12 @@ export function CaptionFeed({
 						</Button>
 					) : null}
 					{!hasContent && emptyMessage ? (
-						<p className="text-sm text-muted-foreground">{emptyMessage}</p>
+						<p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+							{emptyMessage}
+						</p>
 					) : null}
 					{loadingMore && !onLoadOlder ? (
-						<p className="text-label text-muted-foreground text-center">
+						<p className="text-label text-center text-muted-foreground">
 							Loading more…
 						</p>
 					) : null}
@@ -347,13 +349,13 @@ export function CaptionFeed({
 				<div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
 					<Button
 						type="button"
-						size="sm"
-						variant="secondary"
-						className="pointer-events-auto size-11 rounded-lg p-0 shadow-md"
+						round
+						tone="secondary"
+						className="pointer-events-auto"
 						onClick={jumpToLatest}
 						aria-label="Jump to latest"
 					>
-						<ChevronDown className="size-4" aria-hidden="true" />
+						<Icon name="chevron-down" size={16} />
 					</Button>
 				</div>
 			) : null}
@@ -367,6 +369,7 @@ export function CaptionColumnShell({
 	className,
 	showLabel = true,
 	bare = false,
+	channelTag,
 }: {
 	languageCode: string;
 	children: React.ReactNode;
@@ -374,20 +377,26 @@ export function CaptionColumnShell({
 	showLabel?: boolean;
 	/** Edge-to-edge caption surface without card chrome. */
 	bare?: boolean;
+	channelTag?: string;
 }) {
 	return (
 		<div
+			data-caption-bay={bare ? undefined : ""}
 			className={cn(
 				"flex min-h-0 h-full flex-col overflow-hidden",
-				bare ? "bg-background" : "rounded-lg border border-border bg-card",
+				bare && "bg-background",
 				className,
 			)}
 		>
 			{showLabel ? (
-				<div className="shrink-0 border-b border-border px-4 py-2">
-					<p className="text-label font-medium text-foreground/70">
+				<div className="flex shrink-0 items-center justify-between border-b border-border bg-card/70 px-4 py-2">
+					<p data-kit="label" className="text-foreground">
+						{channelTag ? `${channelTag} // ` : ""}
 						{getCommonLanguageName(languageCode)}
 					</p>
+					<span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+						{languageCode}
+					</span>
 				</div>
 			) : null}
 			{children}

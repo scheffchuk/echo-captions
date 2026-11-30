@@ -2,6 +2,7 @@ import { useMutation } from "convex/react";
 import { BookText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TranslationMappingsField } from "@/components/translation-mappings-field";
+import { Alert } from "@/components/ui/alert";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -13,6 +14,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -239,24 +241,19 @@ export function BroadcastGlossaryPanelView({
 
 	const triggerNode =
 		trigger === "none" ? null : (
-			<div className="rounded-lg border border-border bg-card">
-				<DialogTrigger
-					render={
-						<button
-							type="button"
-							className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-muted/50"
-						/>
-					}
-				>
-					<BookText className="size-4 shrink-0 text-muted-foreground" />
-					<div className="min-w-0 flex-1">
-						<h3 className="text-sm font-medium text-foreground">Glossary</h3>
-						<p className="mt-0 truncate text-xs text-muted-foreground">
-							{termCountLabel}
-						</p>
-					</div>
-				</DialogTrigger>
-			</div>
+			<Card
+				title="Glossary"
+				action={
+					<DialogTrigger render={<Button tone="secondary" size="sm" />}>
+						<BookText className="size-3.5" />
+						Edit
+					</DialogTrigger>
+				}
+			>
+				<p className="font-mono text-xs text-muted-foreground">
+					{termCountLabel}
+				</p>
+			</Card>
 		);
 
 	return (
@@ -269,7 +266,7 @@ export function BroadcastGlossaryPanelView({
 			>
 				{triggerNode}
 
-				<DialogContent className="sm:max-w-xl">
+				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>Glossary</DialogTitle>
 						<DialogDescription>
@@ -290,20 +287,29 @@ export function BroadcastGlossaryPanelView({
 						/>
 					) : null}
 					{conflict ? (
-						<div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
-							<p role="alert" className="text-destructive">
-								This glossary changed in another tab. Reload it to continue.
-							</p>
-							<Button type="button" variant="outline" onClick={reload}>
-								Reload glossary
-							</Button>
-						</div>
+						<Alert
+							tone="danger"
+							title="Revision conflict"
+							action={
+								<Button
+									type="button"
+									tone="secondary"
+									size="sm"
+									onClick={reload}
+								>
+									Reload glossary
+								</Button>
+							}
+						>
+							This glossary changed in another tab. Reload it to continue.
+						</Alert>
 					) : null}
 
-					<DialogFooter className="gap-2">
+					<DialogFooter>
 						<Button
 							type="button"
-							variant="secondary"
+							tone="secondary"
+							size="sm"
 							disabled={saving}
 							onClick={() => handleOpenChange(false)}
 						>
@@ -311,6 +317,8 @@ export function BroadcastGlossaryPanelView({
 						</Button>
 						<Button
 							type="button"
+							tone="primary"
+							size="sm"
 							disabled={saving || !isDirty || conflict}
 							onClick={() => void save()}
 						>
@@ -330,7 +338,7 @@ export function BroadcastGlossaryPanelView({
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Keep editing</AlertDialogCancel>
-						<AlertDialogAction variant="destructive" onClick={discardAndClose}>
+						<AlertDialogAction tone="danger" onClick={discardAndClose}>
 							Discard
 						</AlertDialogAction>
 					</AlertDialogFooter>

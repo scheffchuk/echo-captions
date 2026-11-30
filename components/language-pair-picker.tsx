@@ -1,12 +1,13 @@
-import { Check, ChevronDown } from "lucide-react";
-import { type ComponentProps, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { Button, type ButtonSize } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTitle,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import {
 	formatLanguageLabelCompact,
 	formatLanguagePairLabel,
@@ -42,7 +43,7 @@ export function LanguagePairPicker({
 	languages: string[];
 	pair: LanguagePair;
 	onChange: (pair: LanguagePair) => void;
-	size?: ComponentProps<typeof Button>["size"];
+	size?: ButtonSize;
 	compact?: boolean;
 	/** `audience`: single-select primary + optional second language. `pair`: multi toggle. */
 	mode?: "pair" | "audience";
@@ -116,11 +117,11 @@ export function LanguagePairPicker({
 			<PopoverTrigger
 				render={
 					<Button
-						variant="outline"
+						tone="secondary"
 						size={size}
 						className={cn(
-							"justify-between border-border bg-background font-normal",
-							compact ? "w-auto" : "min-w-[160px]",
+							"justify-between",
+							compact ? "w-auto" : "min-w-[140px]",
 							className,
 						)}
 						aria-label={mode === "audience" ? "Language" : "Display languages"}
@@ -128,7 +129,7 @@ export function LanguagePairPicker({
 				}
 			>
 				<span className="truncate">{pairLabel(pair, compact)}</span>
-				<ChevronDown className="size-4 shrink-0 opacity-50" />
+				<Icon name="chevron-down" size={14} />
 			</PopoverTrigger>
 			<PopoverContent align="end" className="w-max min-w-48 p-2">
 				<PopoverTitle className="sr-only">
@@ -138,7 +139,7 @@ export function LanguagePairPicker({
 					<div className="flex flex-col gap-1">
 						{pickingTranslation ? (
 							<>
-								<p className="px-2 py-1 text-xs text-muted-foreground">
+								<p data-kit="label" className="px-2 py-1 text-muted-foreground">
 									Also show
 								</p>
 								{translationChoices.map((code) => (
@@ -146,7 +147,7 @@ export function LanguagePairPicker({
 										key={code}
 										type="button"
 										onClick={() => selectTranslation(code)}
-										className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+										className="flex min-h-10 items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-foreground hover:bg-primary hover:text-primary-foreground"
 									>
 										{getCommonLanguageName(code)}
 									</button>
@@ -154,14 +155,14 @@ export function LanguagePairPicker({
 								<button
 									type="button"
 									onClick={() => setPickingTranslation(false)}
-									className="mt-1 min-h-11 px-2 py-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
+									className="mt-1 min-h-10 px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
 								>
 									Back
 								</button>
 							</>
 						) : (
 							<>
-								<p className="px-2 py-1 text-xs text-muted-foreground">
+								<p data-kit="label" className="px-2 py-1 text-muted-foreground">
 									Your language
 								</p>
 								{languages.map((code) => {
@@ -173,24 +174,25 @@ export function LanguagePairPicker({
 											type="button"
 											onClick={() => selectAudienceLanguage(code)}
 											className={cn(
-												"flex min-h-11 items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm hover:bg-accent",
-												isPrimary && "bg-accent",
+												"flex min-h-10 items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider hover:bg-primary hover:text-primary-foreground",
+												isPrimary && "bg-foreground text-background",
 											)}
 										>
 											<span className="flex size-4 items-center justify-center">
-												{isPrimary ? <Check className="size-3.5" /> : null}
+												{isPrimary ? <Icon name="check" size={12} /> : null}
 											</span>
 											{getCommonLanguageName(code)}
 										</button>
 									);
 								})}
 								{canPickTwo ? (
-									<div className="mt-1 border-t border-border pt-1">
+									<div className="mt-1 space-y-1 pt-1">
+										<Separator />
 										{isDual ? (
 											<button
 												type="button"
 												onClick={hideTranslation}
-												className="flex min-h-11 w-full items-center px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+												className="flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-foreground"
 											>
 												Hide {getCommonLanguageName(pair[1])}
 											</button>
@@ -198,7 +200,7 @@ export function LanguagePairPicker({
 											<button
 												type="button"
 												onClick={() => setPickingTranslation(true)}
-												className="flex min-h-11 w-full items-center px-2 py-1.5 text-left text-sm hover:bg-accent"
+												className="flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-foreground hover:bg-accent"
 											>
 												Show translation too
 											</button>
@@ -211,7 +213,10 @@ export function LanguagePairPicker({
 				) : (
 					<>
 						{canPickTwo && (
-							<p className="mb-1 whitespace-nowrap px-2 py-1 text-xs text-muted-foreground">
+							<p
+								data-kit="label"
+								className="mb-1 whitespace-nowrap px-2 py-1 text-muted-foreground"
+							>
 								Choose up to 2 languages
 							</p>
 						)}
@@ -225,12 +230,12 @@ export function LanguagePairPicker({
 										type="button"
 										onClick={() => toggleLanguage(code)}
 										className={cn(
-											"flex items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-sm hover:bg-accent",
-											isSelected && "bg-accent",
+											"flex items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider hover:bg-primary hover:text-primary-foreground",
+											isSelected && "bg-foreground text-background",
 										)}
 									>
 										<span className="flex size-4 items-center justify-center">
-											{isSelected ? <Check className="size-3.5" /> : null}
+											{isSelected ? <Icon name="check" size={12} /> : null}
 										</span>
 										{getCommonLanguageName(code)}
 									</button>

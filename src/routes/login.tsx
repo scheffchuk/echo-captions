@@ -4,7 +4,9 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { EchoWordmark } from "@/components/echo-wordmark";
 import { PageLoading } from "@/components/loading-states";
 import { OperatorChrome } from "@/components/operator-chrome";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -97,16 +99,19 @@ function OperatorAccessDenied({
 }) {
 	return (
 		<OperatorChrome className="flex items-center justify-center p-6">
-			<div className="w-full max-w-md space-y-4">
-				<EchoWordmark subtitle="This account can’t operate Echo." />
-				<Button
-					type="button"
-					className="w-full"
-					onClick={() => void onSignOut()}
-				>
-					Sign out
-				</Button>
-			</div>
+			<Card title="Access denied" className="w-full max-w-md">
+				<div className="space-y-5">
+					<EchoWordmark subtitle="This account can’t operate Echo." />
+					<Button
+						type="button"
+						tone="primary"
+						className="w-full"
+						onClick={() => void onSignOut()}
+					>
+						Sign out
+					</Button>
+				</div>
+			</Card>
 		</OperatorChrome>
 	);
 }
@@ -161,105 +166,109 @@ export function LoginForm({
 
 	return (
 		<OperatorChrome className="flex items-center justify-center p-6">
-			<div className="w-full max-w-md">
-				<div className="mb-8">
-					<EchoWordmark
-						subtitle={
-							creating
-								? "Create an account to run captions."
-								: "Sign in to run captions."
-						}
-					/>
-				</div>
+			<div className="w-full max-w-md space-y-6">
+				<EchoWordmark
+					subtitle={
+						creating
+							? "Create an account to run captions."
+							: "Sign in to run captions."
+					}
+				/>
 
-				<form
-					onSubmit={(event) => void handleSubmit(event)}
-					className="space-y-4"
-				>
-					<Field
-						name="email"
-						invalid={(showValidation && email.length === 0) || undefined}
+				<Card title={creating ? "Operator setup" : "Operator access"}>
+					<form
+						onSubmit={(event) => void handleSubmit(event)}
+						className="space-y-4"
 					>
-						<FieldLabel htmlFor="email" className="sr-only">
-							Email
-						</FieldLabel>
-						<Input
-							id="email"
+						<Field
 							name="email"
-							type="email"
-							autoComplete="username"
-							value={email}
-							onValueChange={(value) => setEmail(value)}
-							onInvalid={() => setShowValidation(true)}
-							placeholder="Email"
-							required
-							disabled={isSubmitting}
-							className="w-full"
-						/>
-						{showValidation && email.length === 0 ? (
-							<FieldError>Email is required</FieldError>
-						) : null}
-					</Field>
-					<Field
-						name="password"
-						invalid={(showValidation && password.length < 8) || undefined}
-					>
-						<FieldLabel htmlFor="password" className="sr-only">
-							Password
-						</FieldLabel>
-						<PasswordInput
-							name="password"
-							autoComplete={creating ? "new-password" : "current-password"}
-							value={password}
-							onValueChange={(value) => setPassword(value)}
-							required
-							disabled={isSubmitting}
-							className="w-full"
+							invalid={(showValidation && email.length === 0) || undefined}
 						>
-							<PasswordInputControl
-								id="password"
-								placeholder="Password"
-								minLength={8}
+							<FieldLabel htmlFor="email">Email</FieldLabel>
+							<Input
+								id="email"
+								name="email"
+								type="email"
+								autoComplete="username"
+								value={email}
+								onValueChange={(value) => setEmail(value)}
 								onInvalid={() => setShowValidation(true)}
+								placeholder="Email"
+								required
+								disabled={isSubmitting}
+								className="w-full"
 							/>
-							<PasswordInputToggle aria-label="Show password" />
-						</PasswordInput>
-						{showValidation && password.length < 8 ? (
-							<FieldError>Password must be at least 8 characters</FieldError>
-						) : null}
-					</Field>
-					{submitError ? (
-						<div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-							{submitError}
-						</div>
-					) : null}
-					<Button type="submit" className="w-full" disabled={isSubmitting}>
-						{isSubmitting
-							? creating
-								? "Creating account…"
-								: "Signing in…"
-							: creating
-								? "Create account"
-								: "Sign in"}
-					</Button>
-					{canSignUp ? (
-						<Button
-							type="button"
-							variant="ghost"
-							className="w-full"
-							disabled={isSubmitting}
-							onClick={() =>
-								setFlow((current) =>
-									current === "signUp" ? "signIn" : "signUp",
-								)
-							}
+							{showValidation && email.length === 0 ? (
+								<FieldError>Email is required</FieldError>
+							) : null}
+						</Field>
+						<Field
+							name="password"
+							invalid={(showValidation && password.length < 8) || undefined}
 						>
-							{creating
-								? "Already have an account? Sign in"
-								: "Need an account? Create one"}
-						</Button>
-					) : null}
-				</form>
+							<FieldLabel htmlFor="password">Password</FieldLabel>
+							<PasswordInput
+								name="password"
+								autoComplete={creating ? "new-password" : "current-password"}
+								value={password}
+								onValueChange={(value) => setPassword(value)}
+								required
+								disabled={isSubmitting}
+								className="w-full"
+							>
+								<PasswordInputControl
+									id="password"
+									placeholder="Password"
+									minLength={8}
+									onInvalid={() => setShowValidation(true)}
+								/>
+								<PasswordInputToggle aria-label="Show password" />
+							</PasswordInput>
+							{showValidation && password.length < 8 ? (
+								<FieldError>Password must be at least 8 characters</FieldError>
+							) : null}
+						</Field>
+						{submitError ? (
+							<Alert tone="danger" title="Authentication error">
+								{submitError}
+							</Alert>
+						) : null}
+						<div className="space-y-2.5 pt-2">
+							<Button
+								type="submit"
+								tone="primary"
+								className="w-full"
+								disabled={isSubmitting}
+							>
+								{isSubmitting
+									? creating
+										? "Creating account…"
+										: "Signing in…"
+									: creating
+										? "Create account"
+										: "Sign in"}
+							</Button>
+							{canSignUp ? (
+								<Button
+									type="button"
+									tone="ghost"
+									size="sm"
+									className="w-full"
+									disabled={isSubmitting}
+									onClick={() =>
+										setFlow((current) =>
+											current === "signUp" ? "signIn" : "signUp",
+										)
+									}
+								>
+									{creating
+										? "Already have an account? Sign in"
+										: "Need an account? Create one"}
+								</Button>
+							) : null}
+						</div>
+					</form>
+				</Card>
 			</div>
 		</OperatorChrome>
 	);

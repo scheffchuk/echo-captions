@@ -10,8 +10,9 @@ import {
 	SessionNotFound,
 } from "@/components/loading-states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { Card } from "@/components/ui/card";
+import { Lcd } from "@/components/ui/lcd";
 import { api } from "@/convex/_generated/api";
 import { useLanguagePairPreference } from "@/hooks/use-language-pair-preference";
 import {
@@ -98,13 +99,17 @@ export function ViewerInterface({
 
 	const isLoadingFirstPage = status === "LoadingFirstPage";
 
-	const captionColumn = (code: string, options?: { bare?: boolean }) => (
+	const captionColumn = (
+		code: string,
+		options?: { bare?: boolean; channelTag?: string },
+	) => (
 		<CaptionColumnShell
 			key={code}
 			className="min-h-0 flex-1"
 			languageCode={code}
 			showLabel={isDual}
 			bare={options?.bare ?? !isDual}
+			channelTag={options?.channelTag}
 		>
 			{isLoadingFirstPage ? (
 				<CaptionFeedSkeleton className="p-4 sm:p-6" />
@@ -124,77 +129,83 @@ export function ViewerInterface({
 
 	return (
 		<main className="viewer-light flex h-dvh flex-col bg-background text-foreground">
-			<header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border bg-background px-3 py-2.5 sm:px-4">
-				<div className="flex min-w-0 items-center gap-2">
+			<header
+				data-hardware-bar
+				className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4"
+			>
+				<div className="flex min-w-0 items-center gap-2.5">
+					<span data-power-led aria-hidden />
 					{session.title ? (
-						<h1 className="min-w-0 truncate text-sm font-medium sm:text-base">
+						<h1 className="min-w-0 truncate font-sans text-sm font-medium sm:text-base">
 							{session.title}
 						</h1>
 					) : null}
 					{viewerState === "live" ? <LiveBadge /> : null}
 					{viewerState === "paused" ? <PausedBadge /> : null}
 				</div>
-				<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					{languagePair ? (
 						<LanguagePairPicker
 							languages={audienceLanguages}
 							pair={languagePair}
 							onChange={changeLanguagePair}
-							size="default"
+							size="sm"
 							mode="audience"
-							className="min-h-11 min-w-0"
 						/>
 					) : null}
-					<ButtonGroup aria-label="Text size">
-						<Button
-							size="default"
-							variant="outline"
-							className="min-h-11 px-3"
-							onClick={() => changeTextScale(-0.1)}
-							aria-label="Decrease text size"
-						>
-							A-
-						</Button>
-						<Button
-							size="default"
-							variant="outline"
-							className="min-h-11 px-3"
-							onClick={() => changeTextScale(0.1)}
-							aria-label="Increase text size"
-						>
-							A+
-						</Button>
-					</ButtonGroup>
+					<ButtonGroup
+						label="Text size"
+						compact
+						parts={[
+							{
+								label: "Decrease text size",
+								content: "A−",
+								onPress: () => changeTextScale(-0.1),
+								repeat: true,
+							},
+							{
+								label: "Increase text size",
+								content: "A+",
+								onPress: () => changeTextScale(0.1),
+								repeat: true,
+							},
+						]}
+					/>
 				</div>
 			</header>
 
 			{viewerState === "waiting" ? (
-				<div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 py-8">
-					<div className="w-full max-w-lg space-y-4">
-						<p className="text-title text-balance">Not started yet</p>
-						{audienceLanguages.length > 0 ? (
-							<div className="space-y-2">
-								<p className="text-sm text-muted-foreground">
-									You can read captions in
-								</p>
-								<div className="flex flex-wrap gap-2">
-									{audienceLanguages.map((code) => (
-										<Badge key={code} variant="secondary">
-											{getCommonLanguageName(code)}
-										</Badge>
-									))}
+				<div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8">
+					<Card title="Standby" className="w-full max-w-md">
+						<div className="space-y-5">
+							<Lcd tag="BROADCAST" size="sm">
+								NOT STARTED YET
+							</Lcd>
+							<p className="sr-only">Not started yet</p>
+							{audienceLanguages.length > 0 ? (
+								<div className="space-y-2">
+									<p data-kit="label" className="text-muted-foreground">
+										Available languages
+									</p>
+									<div className="flex flex-wrap gap-2">
+										{audienceLanguages.map((code) => (
+											<Badge key={code} tone="info">
+												{getCommonLanguageName(code)}
+											</Badge>
+										))}
+									</div>
 								</div>
-							</div>
-						) : null}
-						<p className="text-sm text-muted-foreground text-pretty">
-							You&apos;ll see captions when the host goes live.
-						</p>
-					</div>
+							) : null}
+							<p className="font-sans text-sm text-muted-foreground text-pretty">
+								You&apos;ll see captions when the host goes live.
+							</p>
+						</div>
+					</Card>
 				</div>
 			) : isDual ? (
 				<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2">
-					{captionColumn(lang1)}
-					{captionColumn(lang2)}
+					{captionColumn(lang1, { channelTag: "CH 01" })}
+					{captionColumn(lang2, { channelTag: "CH 02" })}
 				</div>
 			) : (
 				<div className="flex min-h-0 flex-1 flex-col">

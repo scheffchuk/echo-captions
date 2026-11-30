@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { Copy } from "lucide-react";
 import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +9,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { Display } from "@/components/ui/display";
+import { Icon } from "@/components/ui/icon";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { getViewerUrl } from "@/lib/viewer-url";
 
@@ -36,7 +38,7 @@ export function ShareAudienceDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-md">
+			<DialogContent width="sm">
 				<DialogHeader>
 					<DialogTitle>Share with audience</DialogTitle>
 					<DialogDescription>
@@ -44,32 +46,34 @@ export function ShareAudienceDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
-					<div className="flex items-center gap-2 rounded-lg border border-border bg-card p-2">
-						<div className="min-w-0 flex-1 truncate px-2 py-2 font-mono text-sm">
-							{viewerUrl}
+					<div className="flex min-w-0 items-center gap-2">
+						<div
+							data-kit="input"
+							className="flex min-w-0 flex-1 items-center overflow-hidden px-3 font-mono text-xs select-all"
+						>
+							<span className="truncate">{viewerUrl}</span>
 						</div>
 						<Button
-							variant="ghost"
-							size="icon-sm"
+							tone="secondary"
+							size="icon"
 							onClick={() => void copyLink()}
 							aria-label={copied ? "Link copied" : "Copy viewer link"}
 						>
 							{copied ? (
-								<Check className="size-4" />
+								<Icon name="check" size={14} />
 							) : (
 								<Copy className="size-4" />
 							)}
 						</Button>
 					</div>
-					<div className="flex justify-center rounded-lg border border-border bg-background p-4">
-						{open ? <LazyQRCode value={viewerUrl} size={180} /> : null}
-					</div>
+					<Display aspect="auto" label="Audience QR">
+						<div className="flex items-center justify-center bg-white p-5">
+							{open ? <LazyQRCode value={viewerUrl} size={180} /> : null}
+						</div>
+					</Display>
 				</div>
 				<DialogFooter>
-					<Button
-						className="bg-echo-live text-echo-live-foreground hover:bg-echo-live/90"
-						onClick={onContinue}
-					>
+					<Button tone="primary" onClick={onContinue}>
 						Go to broadcast
 					</Button>
 				</DialogFooter>

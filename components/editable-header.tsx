@@ -93,8 +93,8 @@ export function EditableHeader({
 	};
 
 	const titleClass = compact
-		? "text-title font-bold"
-		: "text-display font-bold leading-tight";
+		? "font-sans text-xl font-semibold tracking-tight"
+		: "font-sans text-display font-semibold leading-tight";
 
 	const inputTitleClass = cn(
 		titleClass,

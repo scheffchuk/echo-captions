@@ -11,11 +11,22 @@ export function EchoWordmark({
 }) {
 	return (
 		<div className={cn("space-y-1.5", className)}>
-			<p className={size === "display" ? "text-display" : "text-title"}>
-				<span className="text-echo-live">Echo</span>
-			</p>
+			<div className="flex items-center gap-2.5">
+				<span data-power-led aria-hidden />
+				<p
+					className={cn(
+						"font-mono uppercase tracking-[0.06em] text-foreground",
+						size === "display" ? "text-3xl font-medium" : "text-lg font-medium",
+					)}
+				>
+					Echo
+				</p>
+				<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+					{"// SPEC-01"}
+				</span>
+			</div>
 			{subtitle ? (
-				<p className="max-w-md text-sm text-muted-foreground text-pretty">
+				<p className="max-w-md font-sans text-sm text-muted-foreground text-pretty">
 					{subtitle}
 				</p>
 			) : null}

@@ -5,12 +5,17 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { Analytics } from "@vercel/analytics/react";
-import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/toast";
+import { Hardware } from "@/components/ui/hardware";
+import { Lcd } from "@/components/ui/lcd";
+import { Toasts } from "@/components/ui/toaster";
 import appCss from "../../app/globals.css?url";
 import { getConvexUrl } from "../lib/env";
+
+// Signal orange within sRGB gamut so primary keys stay distinct from danger red.
+const ECHO_KEY_COLOR = { l: 0.65, c: 0.21, h: 43 } as const;
 
 function getConvexOrigin(): string | null {
 	try {
@@ -39,13 +44,7 @@ export const Route = createRootRoute({
 				},
 				{
 					name: "theme-color",
-					content: "#fafafa",
-					media: "(prefers-color-scheme: light)",
-				},
-				{
-					name: "theme-color",
-					content: "#171717",
-					media: "(prefers-color-scheme: dark)",
+					content: "#f5f5f2",
 				},
 				{ name: "apple-mobile-web-app-title", content: "Echo" },
 				{ name: "generator", content: "Echo" },
@@ -85,11 +84,11 @@ function RootDocument({ children }: { children: ReactNode }) {
 			<head>
 				<HeadContent />
 			</head>
-			<body className="font-sans antialiased bg-background text-foreground">
-				<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+			<body className="antialiased bg-background text-foreground">
+				<Hardware keyColor={ECHO_KEY_COLOR} className="min-h-dvh">
 					{children}
-					<Toaster />
-				</ThemeProvider>
+					<Toasts />
+				</Hardware>
 				<Analytics />
 				<Scripts />
 			</body>
@@ -99,9 +98,11 @@ function RootDocument({ children }: { children: ReactNode }) {
 
 function NotFound() {
 	return (
-		<main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
-			<p className="text-title">Page not found</p>
-			<p className="max-w-sm text-sm text-muted-foreground">
+		<main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center">
+			<Lcd tag="ERROR // 404" size="md">
+				PAGE NOT FOUND
+			</Lcd>
+			<p className="max-w-sm font-sans text-sm text-muted-foreground">
 				That link doesn’t exist. Check it and try again.
 			</p>
 		</main>
@@ -110,12 +111,17 @@ function NotFound() {
 
 function DefaultError({ error, reset }: { error: Error; reset: () => void }) {
 	return (
-		<main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
-			<p className="text-title">Something went wrong</p>
-			<p className="max-w-sm text-sm text-muted-foreground">
-				{error.message || "An unexpected error occurred."}
-			</p>
-			<Button onClick={reset}>Try again</Button>
+		<main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6">
+			<div className="w-full max-w-md space-y-4">
+				<Alert tone="danger" title="Something went wrong">
+					{error.message || "An unexpected error occurred."}
+				</Alert>
+				<div className="flex justify-center">
+					<Button tone="primary" onClick={reset}>
+						Try again
+					</Button>
+				</div>
+			</div>
 		</main>
 	);
 }

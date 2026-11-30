@@ -2,6 +2,7 @@ import { PanelRight } from "lucide-react";
 import { BroadcastGlossaryPanel } from "@/components/broadcast-glossary-panel";
 import { SharePanel } from "@/components/share-panel";
 import { Button } from "@/components/ui/button";
+import { Lcd } from "@/components/ui/lcd";
 import {
 	Sheet,
 	SheetContent,
@@ -57,24 +58,24 @@ export function BroadcastSessionTools({
 				<SheetTrigger
 					render={
 						<Button
-							variant="outline"
+							tone="secondary"
 							size="sm"
-							className={cn("gap-1.5", className)}
+							className={cn(className)}
 							aria-label="Share and glossary"
 						/>
 					}
 				>
-					<PanelRight className="size-4" />
+					<PanelRight className="size-3.5" />
 					<span className="hidden sm:inline">Share & glossary</span>
 				</SheetTrigger>
-				<SheetContent className="w-full overflow-y-auto sm:max-w-md">
+				<SheetContent>
 					<SheetHeader>
 						<SheetTitle>Share & glossary</SheetTitle>
 						<SheetDescription>
 							Share the viewer link or edit the glossary.
 						</SheetDescription>
 					</SheetHeader>
-					<div className="mt-4 px-4 pb-4">{tools}</div>
+					<div className="mt-2">{tools}</div>
 				</SheetContent>
 			</Sheet>
 		);
@@ -107,20 +108,23 @@ export function BroadcastSetupHint({
 	};
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-8 py-12 text-sm text-muted-foreground">
-			<div className="w-full max-w-xs text-left">
-				<p className="text-title font-medium text-foreground text-balance">
-					Ready to go live
-				</p>
-				<ol className="mt-4 space-y-2">
-					<li>1. Select your microphone</li>
-					<li>2. Press Go live to start captions</li>
+		<div
+			data-engraved-box
+			className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 py-12 text-sm text-muted-foreground"
+		>
+			<div className="w-full max-w-xs space-y-5 text-left">
+				<Lcd tag="BROADCAST // STANDBY" size="sm">
+					READY TO GO LIVE
+				</Lcd>
+				<ol className="space-y-2.5 font-mono text-xs text-foreground">
+					<li>01. Select your microphone</li>
+					<li>02. Press Go live to start captions</li>
 					<li>
-						3.{" "}
+						03.{" "}
 						<Button
 							type="button"
-							variant="link"
-							className="inline h-auto p-0 text-foreground underline-offset-4 lg:pointer-events-none lg:no-underline"
+							tone="link"
+							className="lg:pointer-events-none lg:no-underline"
 							onClick={openSessionTools}
 						>
 							Share the viewer link

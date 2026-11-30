@@ -16,8 +16,9 @@ function PasswordInput({
 }) {
   return (
     <UiPasswordInput
+      data-kit="input-group"
       className={cn(
-        "group/password-input relative flex h-8 w-full min-w-0 items-center rounded-lg border border-input bg-transparent transition-colors outline-none has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50 data-disabled:pointer-events-none data-disabled:bg-input/50 data-disabled:opacity-50 has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 dark:bg-input/30 dark:data-disabled:bg-input/80 dark:has-[input[aria-invalid=true]]:ring-destructive/40",
+        "min-w-0 data-disabled:pointer-events-none data-disabled:opacity-50",
         className
       )}
       {...props}
@@ -33,8 +34,9 @@ function PasswordInputControl({
 }) {
   return (
     <UiPasswordInputControl
+      data-kit="input"
       className={cn(
-        "h-full w-full min-w-0 flex-1 bg-transparent px-2.5 py-1 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm",
+        "w-full min-w-0 flex-1 outline-none disabled:cursor-not-allowed",
         className
       )}
       {...props}
@@ -53,9 +55,10 @@ function PasswordInputToggle({
 }) {
   return (
     <UiPasswordInputToggle
+      data-kit="input-addon"
       aria-label="Show password"
       className={cn(
-        "mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5",
+        "mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-sm outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
         className
       )}
       {...props}

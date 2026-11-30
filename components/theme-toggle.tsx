@@ -1,35 +1,37 @@
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { onSoundChange, setSoundEnabled, soundEnabled } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
-export function ThemeToggle({
+export function SoundToggle({
 	className,
 	size = "icon-sm",
 }: {
 	className?: string;
 	size?: "sm" | "icon" | "icon-sm";
 }) {
-	const { theme, setTheme, resolvedTheme } = useTheme();
-	const isDark = (theme === "system" ? resolvedTheme : theme) === "dark";
+	const [on, setOn] = useState(() => soundEnabled());
 
-	const buttonSize = size;
+	useEffect(() => onSoundChange(setOn), []);
 
 	return (
 		<Button
 			type="button"
-			variant="outline"
-			size={buttonSize}
+			tone="secondary"
+			size={size}
 			className={cn(className)}
-			onClick={() => setTheme(isDark ? "light" : "dark")}
-			aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+			onClick={() => setSoundEnabled(!on)}
+			aria-pressed={on}
+			aria-label={on ? "Mute interface sounds" : "Enable interface sounds"}
+			title={on ? "Mute interface sounds" : "Enable interface sounds"}
 		>
-			{isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+			<Icon name={on ? "volume" : "volume-mute"} size={14} />
 			{size === "sm" ? (
-				<span className="sr-only sm:not-sr-only">
-					{isDark ? "Light" : "Dark"}
-				</span>
+				<span className="sr-only sm:not-sr-only">{on ? "Sound" : "Muted"}</span>
 			) : null}
 		</Button>
 	);
 }
+
+export const ThemeToggle = SoundToggle;

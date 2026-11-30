@@ -7,42 +7,28 @@ import {
   FieldLegend as UiFieldLegend,
   FieldSet as UiFieldSet,
 } from "@ui-sdk/react/field"
-import { cva, type VariantProps } from "class-variance-authority"
 import type * as React from "react"
 import { useMemo } from "react"
 
 import { cn } from "@/lib/utils"
 
-const fieldVariants = cva(
-  "group/field flex w-full gap-2 data-invalid:text-destructive",
-  {
-    variants: {
-      orientation: {
-        vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
-        horizontal:
-          "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-        responsive:
-          "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      },
-    },
-    defaultVariants: {
-      orientation: "vertical",
-    },
-  }
-)
-
 function Field({
   className,
   orientation = "vertical",
   ...props
-}: Omit<React.ComponentProps<typeof UiField>, "className"> &
-  VariantProps<typeof fieldVariants> & {
-    className?: string
-  }) {
+}: Omit<React.ComponentProps<typeof UiField>, "className"> & {
+  orientation?: "vertical" | "horizontal" | "responsive"
+  className?: string
+}) {
   return (
     <UiField
+      data-kit="field"
       data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
+      className={cn(
+        "group/field flex w-full gap-2",
+        orientation === "horizontal" ? "flex-row items-center" : "flex-col",
+        className
+      )}
       {...props}
     />
   )
@@ -56,8 +42,9 @@ function FieldLabel({
 }) {
   return (
     <UiFieldLabel
+      data-kit="label"
       className={cn(
-        "group/field-label peer/field-label flex w-fit items-center gap-2 text-sm leading-snug font-medium select-none group-data-disabled/field:opacity-50",
+        "inline-flex w-fit items-center gap-1.5 select-none group-data-disabled/field:opacity-50",
         className
       )}
       {...props}
@@ -121,7 +108,7 @@ function FieldError({
     return (
       <UiFieldError
         match={match}
-        className={cn("text-sm font-normal text-destructive", className)}
+        className={cn("text-xs font-medium text-destructive", className)}
         {...props}
       >
         {content}
@@ -137,7 +124,7 @@ function FieldError({
     <UiFieldError
       match
       role="alert"
-      className={cn("text-sm font-normal text-destructive", className)}
+      className={cn("text-xs font-medium text-destructive", className)}
       {...props}
     >
       {content}
@@ -153,6 +140,7 @@ function FieldSet({
 }) {
   return (
     <UiFieldSet
+      data-kit="fieldset"
       className={cn("m-0 min-w-0 border-0 p-0", className)}
       {...props}
     />
@@ -167,7 +155,8 @@ function FieldLegend({
 }) {
   return (
     <UiFieldLegend
-      className={cn("text-sm font-medium text-foreground", className)}
+      data-kit="legend"
+      className={cn(className)}
       {...props}
     />
   )

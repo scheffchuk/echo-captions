@@ -1,7 +1,7 @@
-import { Loader2, Square } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { LanguagePairPicker } from "@/components/language-pair-picker";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
 import { MicSelector } from "@/components/ui/mic-selector";
 import {
 	Toolbar,
@@ -14,18 +14,6 @@ import type {
 } from "@/hooks/use-broadcast-recording";
 import type { LanguagePair } from "@/lib/languages";
 import { cn } from "@/lib/utils";
-
-function RecordIcon() {
-	return (
-		<span
-			className="relative flex size-4 items-center justify-center"
-			aria-hidden
-		>
-			<span className="absolute inset-0 rounded-full border-2 border-primary-foreground/80" />
-			<span className="size-2 rounded-full bg-primary-foreground" />
-		</span>
-	);
-}
 
 export function BroadcastControlBar({
 	deviceId,
@@ -69,14 +57,9 @@ export function BroadcastControlBar({
 
 	return (
 		<div className={cn("flex justify-center", className)}>
-			<Card className="m-0 w-fit max-w-full gap-0 rounded-lg bg-card py-0 shadow-none ring-1 ring-border/60">
-				<Toolbar aria-label="Broadcast controls" className="p-2">
-					<div
-						className={cn(
-							"flex h-8 shrink-0 items-center rounded-md px-2 py-2",
-							"bg-muted text-muted-foreground",
-						)}
-					>
+			<div data-control-deck className="w-fit max-w-full px-3 py-2.5">
+				<Toolbar aria-label="Broadcast controls">
+					<div className="flex shrink-0 items-center">
 						{audienceLanguages.length > 0 ? (
 							<LanguagePairPicker
 								languages={audienceLanguages}
@@ -84,10 +67,9 @@ export function BroadcastControlBar({
 								onChange={onLanguageChange}
 								size="sm"
 								compact
-								className="h-7 w-auto border-0 bg-transparent px-2 shadow-none hover:bg-transparent"
 							/>
 						) : (
-							<span className="px-2 text-xs font-medium text-muted-foreground">
+							<span className="px-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
 								No display languages
 							</span>
 						)}
@@ -99,11 +81,11 @@ export function BroadcastControlBar({
 							disabled={micSelectorDisabled}
 							onError={onMicError}
 						/>
-						<ToolbarSeparator className="mx-1 h-8" />
+						<ToolbarSeparator className="mx-1" />
 						<Button
-							variant={isVoiceActive && !isLost ? "destructive" : "default"}
+							tone={isVoiceActive && !isLost ? "danger" : "primary"}
 							size="default"
-							className="h-9 min-w-24 gap-2 px-3"
+							className="min-w-28"
 							onClick={onRecordPress}
 							disabled={recordDisabled}
 							aria-label={`${recordLabel} (Space)`}
@@ -113,15 +95,15 @@ export function BroadcastControlBar({
 							{isConnecting ? (
 								<Loader2 className="size-4 animate-spin" />
 							) : isVoiceActive ? (
-								<Square className="size-3.5 fill-current" />
+								<Icon name="stop" size={14} />
 							) : (
-								<RecordIcon />
+								<Icon name="record" size={14} />
 							)}
 							{recordLabel}
 						</Button>
 					</ToolbarGroup>
 				</Toolbar>
-			</Card>
+			</div>
 		</div>
 	);
 }
