@@ -102,7 +102,7 @@ export function EditableHeader({
 	);
 
 	return (
-		<div className="space-y-2">
+		<div className={cn(compact ? "space-y-1" : "space-y-2", "normal-case")}>
 			{editingField === "title" ? (
 				<input
 					ref={focusTitleInput}
@@ -148,7 +148,11 @@ export function EditableHeader({
 						onBlur={commitDescription}
 						onKeyDown={handleDescriptionKeyDown}
 						disabled={disabled}
-						className="block w-full border-b border-border bg-transparent p-0 text-base leading-normal text-muted-foreground outline-none"
+						aria-label="Session description"
+						className={cn(
+							"block w-full border-b border-border bg-transparent p-0 leading-normal text-muted-foreground outline-none",
+							compact ? "text-sm" : "text-base",
+						)}
 					/>
 				) : (
 					<button
@@ -156,7 +160,8 @@ export function EditableHeader({
 						onClick={startEditingDescription}
 						disabled={disabled}
 						className={cn(
-							"w-fit max-w-full text-left text-base leading-normal text-muted-foreground",
+							"w-fit max-w-full text-left leading-normal text-muted-foreground",
+							compact ? "text-sm" : "text-base",
 							disabled
 								? "cursor-default"
 								: "cursor-pointer border-b border-transparent transition-colors hover:border-border hover:text-foreground",

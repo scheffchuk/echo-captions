@@ -55,6 +55,7 @@ const activeBroadcastValidator = v.union(
 		_id: v.id("broadcasts"),
 		sequence: v.number(),
 		status: broadcastStatusValidator,
+		startedAt: v.number(),
 		lastCommitOrdinal: v.number(),
 		finalCommitOrdinal: v.optional(v.number()),
 	}),

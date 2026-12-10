@@ -1,109 +1,213 @@
-import { Loader2 } from "lucide-react";
-import { LanguagePairPicker } from "@/components/language-pair-picker";
+import { ChevronsUpDown, Loader2, Lock, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
-import { MicSelector } from "@/components/ui/mic-selector";
 import {
-	Toolbar,
-	ToolbarGroup,
-	ToolbarSeparator,
-} from "@/components/ui/toolbar";
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Icon } from "@/components/ui/icon";
+import type { useAudioDevices } from "@/components/ui/mic-selector";
 import type {
 	BroadcastLifecycleStatus,
 	BroadcastVoiceState,
 } from "@/hooks/use-broadcast-recording";
-import type { LanguagePair } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
-export function BroadcastControlBar({
+export type BroadcastAudioDevices = ReturnType<typeof useAudioDevices>;
+
+export function BroadcastPrimaryButton({
 	deviceId,
-	onDeviceChange,
 	voiceState,
 	broadcastStatus,
 	onRecordPress,
-	languagePair,
-	audienceLanguages,
-	onLanguageChange,
-	onMicError,
+	compact = false,
+	showShortcutHint = true,
 	className,
 }: {
 	deviceId: string;
-	onDeviceChange: (deviceId: string) => void;
 	voiceState: BroadcastVoiceState;
 	broadcastStatus?: BroadcastLifecycleStatus;
 	onRecordPress: () => void;
-	languagePair: LanguagePair;
-	audienceLanguages: string[];
-	onLanguageChange: (pair: LanguagePair) => void;
-	onMicError?: (message: string) => void;
+	compact?: boolean;
+	showShortcutHint?: boolean;
 	className?: string;
 }) {
 	const isVoiceActive = voiceState === "recording";
 	const isConnecting = voiceState === "connecting";
 	const isLost = broadcastStatus === "lost";
 	const isStopping = broadcastStatus === "stopping";
-	const micSelectorDisabled = isVoiceActive || isConnecting;
 	const recordDisabled = !deviceId || isConnecting || isStopping;
 
 	const recordLabel = isLost
-		? "Resume"
+		? compact
+			? "resume"
+			: "resume broadcast"
 		: isStopping
-			? "Finishing…"
+			? "finishing…"
 			: isConnecting
-				? "Connecting…"
+				? "connecting…"
 				: isVoiceActive
-					? "Stop"
-					: "Go live";
+					? compact
+						? "stop"
+						: "stop broadcast"
+					: "go live";
+
+	const accessibleLabel = isLost
+		? "Resume broadcast (Space)"
+		: isStopping
+			? "Finishing broadcast"
+			: isConnecting
+				? "Connecting"
+				: isVoiceActive
+					? "Stop broadcast (Space)"
+					: "Go live (Space)";
 
 	return (
-		<div className={cn("flex justify-center", className)}>
-			<div data-control-deck className="w-fit max-w-full px-3 py-2.5">
-				<Toolbar aria-label="Broadcast controls">
-					<div className="flex shrink-0 items-center">
-						{audienceLanguages.length > 0 ? (
-							<LanguagePairPicker
-								languages={audienceLanguages}
-								pair={languagePair}
-								onChange={onLanguageChange}
-								size="sm"
-								compact
-							/>
-						) : (
-							<span className="px-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-								No display languages
-							</span>
-						)}
-					</div>
-					<ToolbarGroup aria-label="Audio and recording" className="shrink-0">
-						<MicSelector
-							value={deviceId}
-							onValueChange={onDeviceChange}
-							disabled={micSelectorDisabled}
-							onError={onMicError}
-						/>
-						<ToolbarSeparator className="mx-1" />
-						<Button
-							tone={isVoiceActive && !isLost ? "danger" : "primary"}
-							size="default"
-							className="min-w-28"
-							onClick={onRecordPress}
-							disabled={recordDisabled}
-							aria-label={`${recordLabel} (Space)`}
-							aria-keyshortcuts="Space"
-							title="Space"
-						>
-							{isConnecting ? (
-								<Loader2 className="size-4 animate-spin" />
-							) : isVoiceActive ? (
-								<Icon name="stop" size={14} />
-							) : (
-								<Icon name="record" size={14} />
-							)}
-							{recordLabel}
-						</Button>
-					</ToolbarGroup>
-				</Toolbar>
+		<Button
+			type="button"
+			tone={
+				isStopping
+					? "secondary"
+					: isVoiceActive && !isLost
+						? "danger"
+						: "primary"
+			}
+			size={compact ? "sm" : "lg"}
+			className={cn(compact ? "shrink-0" : "w-full", className)}
+			onClick={onRecordPress}
+			disabled={recordDisabled}
+			aria-label={accessibleLabel}
+			aria-keyshortcuts="Space"
+			title="Space"
+		>
+			{isConnecting ? (
+				<Loader2 className="size-4 animate-spin" aria-hidden />
+			) : isVoiceActive && !isLost ? (
+				<Icon name="stop" size={compact ? 12 : 14} />
+			) : (
+				<Icon name="record" size={compact ? 12 : 14} />
+			)}
+			<span>{recordLabel}</span>
+			{showShortcutHint && !compact && !isConnecting && !isStopping ? (
+				<span className="opacity-75" aria-hidden>
+					· space
+				</span>
+			) : null}
+		</Button>
+	);
+}
+
+export function BroadcastMicRow({
+	deviceId,
+	onDeviceChange,
+	audioDevices,
+	locked,
+	className,
+}: {
+	deviceId: string;
+	onDeviceChange: (deviceId: string) => void;
+	audioDevices: BroadcastAudioDevices;
+	locked: boolean;
+	className?: string;
+}) {
+	const { devices, loading, error, hasPermission, requestMicrophoneAccess } =
+		audioDevices;
+
+	const currentDevice = devices.find((d) => d.deviceId === deviceId) ||
+		devices[0] || {
+			label: loading
+				? "Loading…"
+				: error
+					? "Microphone unavailable"
+					: "No microphone",
+			deviceId: "",
+		};
+
+	const handleDropdownOpenChange = (open: boolean) => {
+		if (open && !hasPermission && !loading) {
+			void requestMicrophoneAccess();
+		}
+	};
+
+	if (locked) {
+		return (
+			<div
+				title={`Microphone: ${currentDevice.label} (locked while live)`}
+				className={cn(
+					"flex h-9 items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/50 px-3 font-mono text-xs normal-case text-muted-foreground",
+					className,
+				)}
+			>
+				<span className="flex min-w-0 items-center gap-1.5">
+					<Mic className="size-3.5 shrink-0 opacity-65" aria-hidden />
+					<span className="shrink-0 opacity-70">mic ·</span>
+					<span className="truncate text-foreground/80">
+						{currentDevice.label}
+					</span>
+				</span>
+				<span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+					<Lock className="size-3" aria-hidden />
+					locked while live
+				</span>
 			</div>
-		</div>
+		);
+	}
+
+	return (
+		<DropdownMenu presentation="auto" onOpenChange={handleDropdownOpenChange}>
+			<DropdownMenuTrigger
+				disabled={loading}
+				render={
+					<Button
+						type="button"
+						tone="secondary"
+						size="sm"
+						className={cn(
+							"h-9 w-full justify-between px-3 font-mono text-xs normal-case",
+							className,
+						)}
+						aria-label={`Microphone: ${currentDevice.label}`}
+					/>
+				}
+			>
+				<span className="flex min-w-0 items-center gap-1.5">
+					<Mic className="size-3.5 shrink-0 opacity-70" aria-hidden />
+					<span className="shrink-0 text-muted-foreground">mic ·</span>
+					<span className="truncate">{currentDevice.label}</span>
+				</span>
+				<ChevronsUpDown className="size-3.5 shrink-0 opacity-60" aria-hidden />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" side="bottom" className="w-72">
+				{loading ? (
+					<DropdownMenuItem disabled>Loading devices…</DropdownMenuItem>
+				) : error ? (
+					<DropdownMenuItem disabled>{error}</DropdownMenuItem>
+				) : devices.length === 0 ? (
+					<DropdownMenuItem disabled>No microphones found</DropdownMenuItem>
+				) : (
+					<DropdownMenuRadioGroup
+						value={deviceId || null}
+						onValueChange={(nextValue) => {
+							if (nextValue) {
+								onDeviceChange(nextValue);
+							}
+						}}
+					>
+						{devices.map((device) => (
+							<DropdownMenuRadioItem
+								key={device.deviceId}
+								value={device.deviceId}
+								closeOnSelect={false}
+							>
+								{device.label}
+							</DropdownMenuRadioItem>
+						))}
+					</DropdownMenuRadioGroup>
+				)}
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }

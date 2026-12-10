@@ -19,16 +19,35 @@ import { cn } from "@/lib/utils";
 
 const MAX_DISPLAY_LANGUAGES = 2;
 
-function pairLabel(pair: LanguagePair, compact: boolean): string {
+function pairLabel(
+	pair: LanguagePair,
+	compact: boolean,
+	compactSeparator?: string,
+	lowercaseCompact?: boolean,
+): string {
 	if (pair.length === 2) {
-		return compact
-			? formatLanguagePairLabelCompact(pair)
-			: formatLanguagePairLabel(pair);
+		if (compact) {
+			if (compactSeparator !== undefined) {
+				const joined = `${pair[0]}${compactSeparator}${pair[1]}`;
+
+				return lowercaseCompact ? joined.toLowerCase() : joined.toUpperCase();
+			}
+
+			const formatted = formatLanguagePairLabelCompact(pair);
+
+			return lowercaseCompact ? formatted.toLowerCase() : formatted;
+		}
+
+		return formatLanguagePairLabel(pair);
 	}
 
-	return compact
-		? formatLanguageLabelCompact(pair[0])
-		: getCommonLanguageName(pair[0]);
+	if (compact) {
+		const formatted = formatLanguageLabelCompact(pair[0]);
+
+		return lowercaseCompact ? formatted.toLowerCase() : formatted;
+	}
+
+	return getCommonLanguageName(pair[0]);
 }
 
 export function LanguagePairPicker({
@@ -37,6 +56,8 @@ export function LanguagePairPicker({
 	onChange,
 	size = "default",
 	compact = false,
+	compactSeparator,
+	lowercaseCompact = false,
 	mode = "pair",
 	className,
 }: {
@@ -45,6 +66,8 @@ export function LanguagePairPicker({
 	onChange: (pair: LanguagePair) => void;
 	size?: ButtonSize;
 	compact?: boolean;
+	compactSeparator?: string;
+	lowercaseCompact?: boolean;
 	/** `audience`: single-select primary + optional second language. `pair`: multi toggle. */
 	mode?: "pair" | "audience";
 	className?: string;
@@ -128,7 +151,9 @@ export function LanguagePairPicker({
 					/>
 				}
 			>
-				<span className="truncate">{pairLabel(pair, compact)}</span>
+				<span className="truncate">
+					{pairLabel(pair, compact, compactSeparator, lowercaseCompact)}
+				</span>
 				<Icon name="chevron-down" size={14} />
 			</PopoverTrigger>
 			<PopoverContent align="end" className="w-max min-w-48 p-2">

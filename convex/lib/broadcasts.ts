@@ -159,7 +159,12 @@ export type BroadcastProjectionAudience = "public" | "owner";
 
 export type BroadcastView = Pick<
 	Doc<"broadcasts">,
-	"_id" | "sequence" | "status" | "lastCommitOrdinal" | "finalCommitOrdinal"
+	| "_id"
+	| "sequence"
+	| "status"
+	| "startedAt"
+	| "lastCommitOrdinal"
+	| "finalCommitOrdinal"
 >;
 
 function toBroadcastView(broadcast: BroadcastView): BroadcastView {
@@ -167,6 +172,7 @@ function toBroadcastView(broadcast: BroadcastView): BroadcastView {
 		_id: broadcast._id,
 		sequence: broadcast.sequence,
 		status: broadcast.status,
+		startedAt: broadcast.startedAt,
 		lastCommitOrdinal: broadcast.lastCommitOrdinal,
 		finalCommitOrdinal: broadcast.finalCommitOrdinal,
 	};

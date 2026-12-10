@@ -120,6 +120,7 @@ describe("broadcast projections", () => {
 			_id: testId("broadcasts", "broadcast-id"),
 			sequence: 2,
 			status: "lost" as const,
+			startedAt: 1_000,
 			lastCommitOrdinal: 3,
 			finalCommitOrdinal: undefined,
 		};

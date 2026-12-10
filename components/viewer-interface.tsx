@@ -99,17 +99,13 @@ export function ViewerInterface({
 
 	const isLoadingFirstPage = status === "LoadingFirstPage";
 
-	const captionColumn = (
-		code: string,
-		options?: { bare?: boolean; channelTag?: string },
-	) => (
+	const captionColumn = (code: string, options?: { bare?: boolean }) => (
 		<CaptionColumnShell
 			key={code}
 			className="min-h-0 flex-1"
 			languageCode={code}
 			showLabel={isDual}
 			bare={options?.bare ?? !isDual}
-			channelTag={options?.channelTag}
 		>
 			{isLoadingFirstPage ? (
 				<CaptionFeedSkeleton className="p-4 sm:p-6" />
@@ -204,8 +200,8 @@ export function ViewerInterface({
 				</div>
 			) : isDual ? (
 				<div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 md:grid-cols-2">
-					{captionColumn(lang1, { channelTag: "CH 01" })}
-					{captionColumn(lang2, { channelTag: "CH 02" })}
+					{captionColumn(lang1)}
+					{captionColumn(lang2)}
 				</div>
 			) : (
 				<div className="flex min-h-0 flex-1 flex-col">
