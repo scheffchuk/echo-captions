@@ -7,7 +7,7 @@ import { LabelWithHint } from "@/components/label-with-hint";
 import { TranslationMappingsField } from "@/components/translation-mappings-field";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonSize } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
 	Command,
@@ -291,10 +291,12 @@ function StepPanel({
 
 export function CreateEventForm({
 	triggerVariant = "primary",
+	triggerSize,
 	defaultOpen = false,
 	onCreated,
 }: {
 	triggerVariant?: "primary" | "outline";
+	triggerSize?: ButtonSize;
 	defaultOpen?: boolean;
 	onCreated: (slug: string) => void;
 }) {
@@ -303,6 +305,7 @@ export function CreateEventForm({
 	return (
 		<CreateEventFormView
 			triggerVariant={triggerVariant}
+			triggerSize={triggerSize}
 			defaultOpen={defaultOpen}
 			createSession={createSession}
 			onCreated={onCreated}
@@ -312,11 +315,13 @@ export function CreateEventForm({
 
 export function CreateEventFormView({
 	triggerVariant = "primary",
+	triggerSize,
 	defaultOpen = false,
 	createSession,
 	onCreated,
 }: {
 	triggerVariant?: "primary" | "outline";
+	triggerSize?: ButtonSize;
 	defaultOpen?: boolean;
 	createSession: CreateSession;
 	onCreated: (slug: string) => void;
@@ -381,7 +386,9 @@ export function CreateEventFormView({
 				render={
 					<Button
 						tone={triggerVariant === "outline" ? "secondary" : "primary"}
-						size={triggerVariant === "outline" ? "sm" : "default"}
+						size={
+							triggerSize ?? (triggerVariant === "outline" ? "sm" : "default")
+						}
 					/>
 				}
 			>

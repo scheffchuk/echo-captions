@@ -9,6 +9,17 @@ const LANGUAGE_PAIR_PREFIX = "echo-viewer-langs:";
 
 const TEXT_SIZE_KEY = "echo-viewer-text-size";
 
+const HIGH_CONTRAST_KEY = "echo-viewer-high-contrast";
+
+export const VIEWER_TEXT_SIZE_STEPS = [0.7, 1.0, 1.4, 2.0] as const;
+
+export type ViewerTextSizeStep = (typeof VIEWER_TEXT_SIZE_STEPS)[number];
+
+export const VIEWER_TEXT_SIZE_MIN = VIEWER_TEXT_SIZE_STEPS[0];
+
+export const VIEWER_TEXT_SIZE_MAX =
+	VIEWER_TEXT_SIZE_STEPS[VIEWER_TEXT_SIZE_STEPS.length - 1];
+
 function isNonEmptyString(value: unknown): value is string {
 	return Predicate.isString(value) && value.length > 0;
 }
@@ -49,9 +60,31 @@ function parseTextSize(stored: string): number | null {
 	if (trimmed.length === 0) return null;
 	const value = Number(trimmed);
 
-	if (!Number.isFinite(value) || value < 0.8 || value > 1.4) return null;
+	if (
+		!Number.isFinite(value) ||
+		value < VIEWER_TEXT_SIZE_MIN ||
+		value > VIEWER_TEXT_SIZE_MAX
+	) {
+		return null;
+	}
 
 	return value;
+}
+
+export function nearestViewerTextSizeStep(value: number): ViewerTextSizeStep {
+	let closest: ViewerTextSizeStep = VIEWER_TEXT_SIZE_STEPS[1];
+	let minDelta = Number.POSITIVE_INFINITY;
+
+	for (const step of VIEWER_TEXT_SIZE_STEPS) {
+		const delta = Math.abs(value - step);
+
+		if (delta < minDelta) {
+			minDelta = delta;
+			closest = step;
+		}
+	}
+
+	return closest;
 }
 
 function removeStoredLanguagePair(slug: string) {
@@ -142,5 +175,26 @@ export function getStoredTextSize(): number {
 }
 
 export function setStoredTextSize(size: number) {
+	if (typeof window === "undefined") return;
 	localStorage.setItem(TEXT_SIZE_KEY, String(size));
+}
+
+export function getStoredHighContrast(): boolean {
+	if (typeof window === "undefined") return false;
+	const stored = localStorage.getItem(HIGH_CONTRAST_KEY);
+
+	if (stored === null) return false;
+
+	if (stored === "true") return true;
+
+	if (stored === "false") return false;
+
+	localStorage.removeItem(HIGH_CONTRAST_KEY);
+
+	return false;
+}
+
+export function setStoredHighContrast(enabled: boolean) {
+	if (typeof window === "undefined") return;
+	localStorage.setItem(HIGH_CONTRAST_KEY, enabled ? "true" : "false");
 }

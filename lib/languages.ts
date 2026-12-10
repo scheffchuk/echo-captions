@@ -6,8 +6,52 @@ const COMMON_LANGUAGE_NAMES = new Map<string, string>(
 	COMMON_LANGUAGES.map((lang) => [lang.code, lang.name]),
 );
 
+const NATIVE_LANGUAGE_NAMES = new Map<string, string>([
+	["en", "English"],
+	["zh", "中文"],
+	["ja", "日本語"],
+	["ko", "한국어"],
+	["es", "Español"],
+	["fr", "Français"],
+	["de", "Deutsch"],
+	["it", "Italiano"],
+	["pt", "Português"],
+	["ru", "Русский"],
+	["ar", "العربية"],
+	["hi", "हिन्दी"],
+	["bn", "বাংলা"],
+	["pa", "ਪੰਜਾਬੀ"],
+	["ur", "اردو"],
+	["id", "Bahasa Indonesia"],
+	["ms", "Bahasa Melayu"],
+	["th", "ไทย"],
+	["vi", "Tiếng Việt"],
+	["tr", "Türkçe"],
+	["fa", "فارسی"],
+	["nl", "Nederlands"],
+	["pl", "Polski"],
+	["uk", "Українська"],
+	["ro", "Română"],
+	["el", "Ελληνικά"],
+	["cs", "Čeština"],
+	["sv", "Svenska"],
+	["da", "Dansk"],
+	["fi", "Suomi"],
+	["no", "Norsk"],
+	["he", "עברית"],
+	["hu", "Magyar"],
+	["tl", "Filipino"],
+	["sw", "Kiswahili"],
+	["ta", "தமிழ்"],
+	["te", "తెలుగు"],
+]);
+
 export function getCommonLanguageName(code: string): string {
 	return COMMON_LANGUAGE_NAMES.get(code) ?? code;
+}
+
+export function getNativeLanguageName(code: string): string {
+	return NATIVE_LANGUAGE_NAMES.get(code) ?? getCommonLanguageName(code);
 }
 
 function matchBrowserLocale(
