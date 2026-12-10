@@ -1,19 +1,34 @@
 import { Link } from "@tanstack/react-router";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { useMutation, useQuery } from "convex/react";
-import { useMemo, useState } from "react";
-import { BroadcastControlBar } from "@/components/broadcast-control-bar";
-import { BroadcastLiveExtras } from "@/components/broadcast-live-extras";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
-	BroadcastSessionTools,
-	BroadcastSetupHint,
-} from "@/components/broadcast-session-tools";
+	type BroadcastAudioDevices,
+	BroadcastMicRow,
+	BroadcastPrimaryButton,
+} from "@/components/broadcast-control-bar";
+import { BroadcastGlossaryPanel } from "@/components/broadcast-glossary-panel";
+import {
+	BROADCAST_PANEL_ID,
+	BroadcastCollapsedTab,
+	BroadcastControlPanel,
+} from "@/components/broadcast-panel";
+import {
+	BroadcastStatusLcd,
+	BroadcastStatusPip,
+	deriveBroadcastDisplayState,
+	formatElapsedSeconds,
+	formatLanguageRoute,
+	useBroadcastElapsedSeconds,
+} from "@/components/broadcast-status-pip";
 import { CaptionColumnShell, CaptionFeed } from "@/components/caption-feed";
-import { EditableHeader } from "@/components/editable-header";
-import { ConnectingBadge, LiveBadge } from "@/components/live-badge";
+import { LanguagePairPicker } from "@/components/language-pair-picker";
+import { LazyQRCode } from "@/components/lazy-qr-code";
 import { PageLoading, SessionNotFound } from "@/components/loading-states";
 import { OperatorCaptionFeed } from "@/components/operator-caption-feed";
 import { OperatorChrome } from "@/components/operator-chrome";
+import { MobileAudienceRow } from "@/components/share-panel";
 import { SoundToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -26,30 +41,589 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { Display } from "@/components/ui/display";
 import { Icon } from "@/components/ui/icon";
+import { useAudioDevices } from "@/components/ui/mic-selector";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatRejectedCaptures } from "@/hooks/broadcast-capture";
 import { ignorePresentedBroadcastError } from "@/hooks/broadcast-model";
-import { useBroadcastRecording } from "@/hooks/use-broadcast-recording";
+import {
+	type BroadcastLifecycleStatus,
+	type BroadcastVoiceState,
+	useBroadcastRecording,
+} from "@/hooks/use-broadcast-recording";
 import { useLanguagePairPreference } from "@/hooks/use-language-pair-preference";
 import { useSessionOperatorCommits } from "@/hooks/use-session-operator-commits";
 import {
 	getStoredMicDevice,
+	getStoredPanelOpen,
 	setStoredMicDevice,
+	setStoredPanelOpen,
 } from "@/lib/broadcast-preferences";
-import type { LanguagePair } from "@/lib/languages";
+import type { CaptionFeedItem } from "@/lib/caption-feed-items";
+import { getCommonLanguageName, type LanguagePair } from "@/lib/languages";
 import {
 	mergeOperatorCommitProjections,
 	operatorCommitsToFeedItems,
 } from "@/lib/operator-commit-feed";
 import { getCachedSessionId } from "@/lib/session-id-cache";
 import { cn } from "@/lib/utils";
+import { getViewerUrl } from "@/lib/viewer-url";
+import type { TranslationMapping } from "@/shared/translationMappings";
 
 const EMPTY_LANGUAGES: string[] = [];
+
+const MOBILE_PANEL_ID = "broadcast-mobile-panel";
+
+function hasOpenOverlayInDom(): boolean {
+	if (typeof document === "undefined") return false;
+
+	return Boolean(
+		document.querySelector(
+			'[data-kit="popover"][data-open], [data-kit="popup"][data-open], [data-kit="dialog"][data-open], [role="dialog"], [role="alertdialog"], [role="menu"]',
+		),
+	);
+}
+
+export function BroadcastWorkspaceView({
+	slug,
+	title,
+	description,
+	onTitleChange,
+	onDescriptionChange,
+	spokenLanguages,
+	audienceLanguages,
+	isLive,
+	isConnected,
+	voiceState,
+	broadcastStatus,
+	broadcastStartedAt,
+	deviceId,
+	onDeviceChange,
+	audioDevices,
+	onRecordPress,
+	languagePair,
+	onLanguageChange,
+	feedItems,
+	partialText,
+	operatorCaptions,
+	glossaryCount,
+	glossaryOpen,
+	onGlossaryOpenChange,
+	glossaryDialog,
+	lostBroadcastNotice,
+	rejectedCapturesNotice,
+	stoppingBroadcastNotice,
+	stopConfirmOpen,
+	onStopConfirmOpenChange,
+	onConfirmStop,
+	abandonConfirmOpen,
+	onAbandonConfirmOpenChange,
+	onConfirmAbandon,
+	abandoningBroadcast,
+}: {
+	slug: string;
+	title: string;
+	description?: string;
+	onTitleChange: (nextTitle: string) => void;
+	onDescriptionChange: (nextDescription: string) => void;
+	spokenLanguages: string[];
+	audienceLanguages: string[];
+	isLive: boolean;
+	isConnected: boolean;
+	voiceState: BroadcastVoiceState;
+	broadcastStatus?: BroadcastLifecycleStatus;
+	broadcastStartedAt?: number | null;
+	deviceId: string;
+	onDeviceChange: (deviceId: string) => void;
+	audioDevices: BroadcastAudioDevices;
+	onRecordPress: () => void;
+	languagePair: LanguagePair;
+	onLanguageChange: (pair: LanguagePair) => void;
+	feedItems: CaptionFeedItem[];
+	partialText?: string;
+	operatorCaptions: ReturnType<typeof useSessionOperatorCommits>;
+	glossaryCount: number;
+	glossaryOpen: boolean;
+	onGlossaryOpenChange: (open: boolean) => void;
+	glossaryDialog?: ReactNode;
+	lostBroadcastNotice?: ReactNode;
+	rejectedCapturesNotice?: ReactNode;
+	stoppingBroadcastNotice?: ReactNode;
+	stopConfirmOpen: boolean;
+	onStopConfirmOpenChange: (open: boolean) => void;
+	onConfirmStop: () => void;
+	abandonConfirmOpen: boolean;
+	onAbandonConfirmOpenChange: (open: boolean) => void;
+	onConfirmAbandon: () => void;
+	abandoningBroadcast: boolean;
+}) {
+	const [panelOpen, setPanelOpen] = useState(true);
+	const [panelHydrated, setPanelHydrated] = useState(false);
+	const [qrOpen, setQrOpen] = useState(false);
+	const [viewerUrl, setViewerUrl] = useState(`/view/${slug}`);
+	const [localStartedAt, setLocalStartedAt] = useState<number | null>(null);
+
+	useEffect(() => {
+		setPanelOpen(getStoredPanelOpen());
+		setPanelHydrated(true);
+	}, []);
+
+	useEffect(() => {
+		setViewerUrl(getViewerUrl(slug));
+	}, [slug]);
+
+	const displayState = deriveBroadcastDisplayState({
+		voiceState,
+		broadcastStatus,
+		isLive,
+	});
+
+	useEffect(() => {
+		if (displayState !== "live") {
+			setLocalStartedAt(null);
+
+			return;
+		}
+
+		if (broadcastStartedAt !== null && broadcastStartedAt !== undefined) {
+			setLocalStartedAt(null);
+
+			return;
+		}
+
+		setLocalStartedAt((current) => current ?? Date.now());
+	}, [broadcastStartedAt, displayState]);
+
+	const effectiveStartedAt = broadcastStartedAt ?? localStartedAt;
+
+	const elapsedSeconds = useBroadcastElapsedSeconds(
+		effectiveStartedAt,
+		displayState === "live",
+	);
+
+	const elapsedLabel = formatElapsedSeconds(elapsedSeconds);
+
+	const languageRoute = formatLanguageRoute(spokenLanguages, audienceLanguages);
+
+	const togglePanel = () => {
+		setPanelOpen((current) => {
+			const next = !current;
+			setStoredPanelOpen(next);
+
+			return next;
+		});
+	};
+
+	const isOverlayBlocked = () =>
+		stopConfirmOpen ||
+		abandonConfirmOpen ||
+		glossaryOpen ||
+		qrOpen ||
+		hasOpenOverlayInDom();
+
+	useShortcut("space", onRecordPress, {
+		when: () => !isOverlayBlocked(),
+		description: "Start or stop live captions",
+	});
+
+	useShortcut("\\", togglePanel, {
+		when: () => !isOverlayBlocked(),
+		description: "Toggle control panel",
+	});
+
+	const defaultSourceLanguage = spokenLanguages[0] ?? "en";
+
+	const isDual = languagePair.length === 2 && audienceLanguages.length >= 2;
+
+	const [lang1, lang2] = isDual
+		? languagePair
+		: [
+				languagePair[0] ?? audienceLanguages[0] ?? defaultSourceLanguage,
+				languagePair[0] ?? audienceLanguages[0] ?? defaultSourceLanguage,
+			];
+
+	const showPartialInColumn = (code: string) =>
+		!isDual || code === defaultSourceLanguage;
+
+	const roleHintFor = (code: string) =>
+		code === defaultSourceLanguage ? "heard" : "as readers see it";
+
+	const captionEmptyMessage = isConnected ? "Listening…" : "No captions yet";
+
+	const micLocked = voiceState === "recording" || voiceState === "connecting";
+
+	const mobilePreviewLanguage = isDual ? lang2 : lang1;
+
+	const mobileShowHeardPrefix = mobilePreviewLanguage !== defaultSourceLanguage;
+
+	const notices =
+		lostBroadcastNotice || rejectedCapturesNotice || stoppingBroadcastNotice ? (
+			<div className="flex shrink-0 flex-col gap-3">
+				{lostBroadcastNotice}
+				{rejectedCapturesNotice}
+				{stoppingBroadcastNotice}
+			</div>
+		) : null;
+
+	const desktopCaptions = isDual ? (
+		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden md:flex-row">
+			<CaptionColumnShell
+				className="min-h-0 flex-1"
+				languageCode={lang1}
+				roleHint={roleHintFor(lang1)}
+			>
+				<OperatorCaptionFeed
+					operator={operatorCaptions}
+					className="p-4"
+					items={feedItems}
+					languageCode={lang1}
+					partialText={partialText}
+					showPartial={showPartialInColumn(lang1)}
+					emptyMessage={captionEmptyMessage}
+					animateEntries
+					bottomAnchored
+					fadeOlder
+				/>
+			</CaptionColumnShell>
+			<CaptionColumnShell
+				className="min-h-0 flex-1"
+				languageCode={lang2}
+				roleHint={roleHintFor(lang2)}
+			>
+				<CaptionFeed
+					className="p-4"
+					items={feedItems}
+					languageCode={lang2}
+					partialText={partialText}
+					showPartial={showPartialInColumn(lang2)}
+					emptyMessage={captionEmptyMessage}
+					animateEntries
+					bottomAnchored
+					fadeOlder
+				/>
+			</CaptionColumnShell>
+		</div>
+	) : (
+		<CaptionColumnShell
+			className="min-h-0 flex-1"
+			languageCode={lang1}
+			roleHint={roleHintFor(lang1)}
+		>
+			<OperatorCaptionFeed
+				operator={operatorCaptions}
+				className="p-4"
+				items={feedItems}
+				languageCode={lang1}
+				partialText={partialText}
+				showPartial
+				emptyMessage={captionEmptyMessage}
+				animateEntries
+				bottomAnchored
+				fadeOlder
+			/>
+		</CaptionColumnShell>
+	);
+
+	return (
+		<OperatorChrome>
+			<main className="flex h-dvh flex-col overflow-hidden lg:flex-row">
+				{/* Desktop collapsible left control panel & 40px edge tab */}
+				<aside
+					id={BROADCAST_PANEL_ID}
+					aria-label="Broadcast controls"
+					data-broadcast-rail={panelHydrated ? "" : undefined}
+					className={cn(
+						"hidden h-full shrink-0 overflow-hidden lg:flex",
+						panelOpen ? "w-[360px]" : "w-10",
+					)}
+				>
+					{panelOpen ? (
+						<BroadcastControlPanel
+							slug={slug}
+							title={title}
+							description={description}
+							onTitleChange={onTitleChange}
+							onDescriptionChange={onDescriptionChange}
+							isConnected={isConnected}
+							displayState={displayState}
+							elapsedLabel={elapsedLabel}
+							languageRoute={languageRoute}
+							deviceId={deviceId}
+							onDeviceChange={onDeviceChange}
+							audioDevices={audioDevices}
+							voiceState={voiceState}
+							broadcastStatus={broadcastStatus}
+							onRecordPress={onRecordPress}
+							glossaryCount={glossaryCount}
+							onOpenGlossary={() => onGlossaryOpenChange(true)}
+							languagePair={languagePair}
+							audienceLanguages={audienceLanguages}
+							onLanguageChange={onLanguageChange}
+							panelOpen={panelOpen}
+							onTogglePanel={togglePanel}
+						/>
+					) : (
+						<BroadcastCollapsedTab
+							panelOpen={panelOpen}
+							onTogglePanel={togglePanel}
+						/>
+					)}
+				</aside>
+
+				{/* Desktop right caption stage */}
+				<section
+					aria-label="Live captions"
+					className="hidden min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex"
+				>
+					{!panelOpen ? (
+						<div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-3.5 pb-1 normal-case">
+							<h1 className="min-w-0 truncate font-sans text-sm font-medium text-foreground">
+								{title.trim() || "Untitled"}
+							</h1>
+							<BroadcastStatusPip
+								state={displayState}
+								elapsedLabel={elapsedLabel}
+							/>
+						</div>
+					) : null}
+
+					<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden p-5">
+						{notices}
+						{desktopCaptions}
+					</div>
+				</section>
+
+				{/* Mobile stacked layout (< lg) */}
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:hidden">
+					<header
+						data-hardware-bar
+						className="flex shrink-0 items-center justify-between gap-2 px-3.5 py-2.5 normal-case"
+					>
+						<div className="flex min-w-0 flex-1 items-center gap-1.5">
+							<Link
+								to="/"
+								aria-label="Back to dashboard"
+								className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+							>
+								<Icon name="prev" size={16} />
+							</Link>
+							<h1 className="min-w-0 truncate font-sans text-sm font-semibold text-foreground">
+								{title.trim() || "Untitled"}
+							</h1>
+						</div>
+
+						<div className="flex shrink-0 items-center gap-1.5">
+							{panelOpen ? (
+								<>
+									{!isConnected ? <SoundToggle size="icon-sm" /> : null}
+									<button
+										type="button"
+										onClick={() => onGlossaryOpenChange(true)}
+										className="rounded-md px-2 py-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+									>
+										glossary
+									</button>
+								</>
+							) : null}
+							<Button
+								type="button"
+								tone="secondary"
+								size="icon-sm"
+								onClick={togglePanel}
+								aria-expanded={panelOpen}
+								aria-controls={MOBILE_PANEL_ID}
+								aria-keyshortcuts="\"
+								aria-label={
+									panelOpen ? "Hide control panel" : "Show control panel"
+								}
+							>
+								{panelOpen ? (
+									<PanelLeftClose className="size-3.5" aria-hidden />
+								) : (
+									<PanelLeftOpen className="size-3.5" aria-hidden />
+								)}
+							</Button>
+						</div>
+					</header>
+
+					<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-3.5 pt-3 pb-3">
+						{panelOpen ? (
+							<BroadcastStatusLcd
+								variant="bar"
+								state={displayState}
+								elapsedLabel={elapsedLabel}
+								languageRoute={languageRoute}
+								className="shrink-0"
+							/>
+						) : null}
+
+						{notices}
+
+						<CaptionColumnShell
+							className="min-h-0 flex-1"
+							languageCode={mobilePreviewLanguage}
+							headerLabel={`preview · ${getCommonLanguageName(mobilePreviewLanguage)}`}
+							headerAction={
+								audienceLanguages.length > 0 ? (
+									<LanguagePairPicker
+										languages={audienceLanguages}
+										pair={languagePair}
+										onChange={onLanguageChange}
+										size="sm"
+										compact
+										compactSeparator=" / "
+										lowercaseCompact
+										className="h-7"
+									/>
+								) : null
+							}
+						>
+							<OperatorCaptionFeed
+								operator={operatorCaptions}
+								className="p-3.5"
+								items={feedItems}
+								languageCode={mobilePreviewLanguage}
+								partialText={partialText}
+								showPartial={Boolean(partialText)}
+								partialPrefix={mobileShowHeardPrefix ? "heard: " : undefined}
+								emptyMessage={captionEmptyMessage}
+								animateEntries
+								bottomAnchored
+								fadeOlder
+							/>
+						</CaptionColumnShell>
+					</div>
+
+					{panelOpen ? (
+						<div
+							id={MOBILE_PANEL_ID}
+							data-broadcast-panel
+							className="shrink-0 space-y-2.5 border-t border-border border-r-0 px-3.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+						>
+							<MobileAudienceRow slug={slug} onOpenQr={() => setQrOpen(true)} />
+							<BroadcastMicRow
+								deviceId={deviceId}
+								onDeviceChange={onDeviceChange}
+								audioDevices={audioDevices}
+								locked={micLocked}
+							/>
+							<BroadcastPrimaryButton
+								deviceId={deviceId}
+								voiceState={voiceState}
+								broadcastStatus={broadcastStatus}
+								onRecordPress={onRecordPress}
+								showShortcutHint={false}
+							/>
+						</div>
+					) : (
+						<div
+							id={MOBILE_PANEL_ID}
+							data-hardware-bar
+							className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-3.5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+						>
+							<BroadcastStatusPip
+								state={displayState}
+								elapsedLabel={elapsedLabel}
+							/>
+							<BroadcastPrimaryButton
+								deviceId={deviceId}
+								voiceState={voiceState}
+								broadcastStatus={broadcastStatus}
+								onRecordPress={onRecordPress}
+								compact
+								showShortcutHint={false}
+							/>
+						</div>
+					)}
+				</div>
+
+				{/* Mobile QR Dialog */}
+				<Dialog open={qrOpen} onOpenChange={setQrOpen} presentation="auto">
+					<DialogContent width="xs">
+						<DialogHeader>
+							<DialogTitle>Viewer QR code</DialogTitle>
+							<DialogDescription>
+								Readers scan this to follow captions in their own language.
+							</DialogDescription>
+						</DialogHeader>
+						<Display aspect="auto" label="Scan to follow">
+							<div className="flex justify-center bg-white p-5">
+								{qrOpen ? <LazyQRCode value={viewerUrl} size={180} /> : null}
+							</div>
+						</Display>
+					</DialogContent>
+				</Dialog>
+
+				{glossaryDialog}
+
+				<AlertDialog
+					open={stopConfirmOpen}
+					onOpenChange={onStopConfirmOpenChange}
+				>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>Stop broadcasting?</AlertDialogTitle>
+							<AlertDialogDescription>
+								Captions stop for everyone in the room. You can go live again
+								from this page.
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel>Keep going</AlertDialogCancel>
+							<AlertDialogAction tone="danger" onClick={onConfirmStop}>
+								Stop
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
+
+				<AlertDialog
+					open={abandonConfirmOpen}
+					onOpenChange={(open) => {
+						if (!abandoningBroadcast) onAbandonConfirmOpenChange(open);
+					}}
+				>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>Abandon lost broadcast?</AlertDialogTitle>
+							<AlertDialogDescription>
+								This seals the broadcast at the highest caption ordinal the
+								server received. Any capture after that point cannot be
+								recovered.
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel disabled={abandoningBroadcast}>
+								Keep broadcast
+							</AlertDialogCancel>
+							<AlertDialogAction
+								tone="danger"
+								onClick={(event) => {
+									event.preventDefault();
+									onConfirmAbandon();
+								}}
+								disabled={abandoningBroadcast}
+							>
+								{abandoningBroadcast ? "Abandoning…" : "Abandon tail"}
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
+			</main>
+		</OperatorChrome>
+	);
+}
 
 export function BroadcastInterface({ slug }: { slug: string }) {
 	const session = useQuery(api.sessions.getMineBySlug, { slug });
@@ -61,13 +635,12 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 	const querySessionId =
 		session === undefined ? cachedSessionId : (session?._id ?? undefined);
 
-	const [deviceId, setDeviceId] = useState(
-		() => getStoredMicDevice(slug) ?? "",
-	);
+	const [deviceId, setDeviceId] = useState("");
+	const audioDevices = useAudioDevices(toast.error);
 
 	const [localTitle, setLocalTitle] = useState<string | null>(null);
 	const [localDescription, setLocalDescription] = useState<string | null>(null);
-	const [toolsOpen, setToolsOpen] = useState(false);
+	const [glossaryOpen, setGlossaryOpen] = useState(false);
 
 	const [stopConfirmBroadcastId, setStopConfirmBroadcastId] =
 		useState<Id<"broadcasts"> | null>(null);
@@ -79,9 +652,36 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const abandonConfirmOpen = abandonConfirmBroadcastId !== null;
 
+	const defaultDeviceId = audioDevices.devices[0]?.deviceId || "";
+
+	useEffect(() => {
+		if (audioDevices.loading || audioDevices.error) return;
+
+		const preferredDeviceId = deviceId || getStoredMicDevice(slug) || "";
+
+		const nextDeviceId = audioDevices.devices.some(
+			(device) => device.deviceId === preferredDeviceId,
+		)
+			? preferredDeviceId
+			: defaultDeviceId;
+
+		if (nextDeviceId === deviceId) return;
+		setDeviceId(nextDeviceId);
+		setStoredMicDevice(slug, nextDeviceId);
+	}, [
+		audioDevices.devices,
+		audioDevices.error,
+		audioDevices.loading,
+		defaultDeviceId,
+		deviceId,
+		slug,
+	]);
+
 	const audienceLanguages = session?.audienceLanguages ?? EMPTY_LANGUAGES;
-	const defaultSourceLanguage = session?.spokenLanguages[0] ?? "en";
+	const spokenLanguages = session?.spokenLanguages ?? EMPTY_LANGUAGES;
+	const defaultSourceLanguage = spokenLanguages[0] ?? "en";
 	const broadcastStatus = session?.activeBroadcast?.status;
+	const broadcastStartedAt = session?.activeBroadcast?.startedAt ?? null;
 
 	const lostBroadcastId =
 		broadcastStatus === "lost" ? session?.activeBroadcast?._id : null;
@@ -101,21 +701,6 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 	);
 
 	const operatorCommits = operatorCaptions.commits;
-
-	const isDual =
-		languagePair !== null &&
-		languagePair.length === 2 &&
-		audienceLanguages.length >= 2;
-
-	const [lang1, lang2] = isDual
-		? languagePair
-		: [
-				languagePair?.[0] ?? audienceLanguages[0] ?? defaultSourceLanguage,
-				languagePair?.[0] ?? audienceLanguages[0] ?? defaultSourceLanguage,
-			];
-
-	const showPartialInColumn = (code: string) =>
-		!isDual || code === defaultSourceLanguage;
 
 	const {
 		isConnected,
@@ -210,11 +795,6 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		window.setTimeout(() => URL.revokeObjectURL(url), 0);
 	};
 
-	useShortcut("space", requestRecording, {
-		when: () => !stopConfirmOpen && !abandonConfirmOpen && !toolsOpen,
-		description: "Start or stop live captions",
-	});
-
 	const handleDeviceChange = (nextDeviceId: string) => {
 		setDeviceId(nextDeviceId);
 		setStoredMicDevice(slug, nextDeviceId);
@@ -222,42 +802,6 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const title = localTitle ?? session?.title ?? "Untitled";
 	const description = localDescription ?? session?.description;
-
-	const showSetupHint =
-		!hasLostBroadcast &&
-		broadcastStatus !== "stopping" &&
-		!isConnected &&
-		feedItems.length === 0 &&
-		!partialText;
-
-	const rejectedCapturesNotice =
-		rejectedCaptures.length > 0 ? (
-			<Alert
-				tone="warning"
-				className="shrink-0"
-				title={`${rejectedCaptures.length} caption${rejectedCaptures.length === 1 ? "" : "s"} not accepted`}
-				action={
-					<>
-						<Button size="sm" tone="secondary" onClick={exportRejectedCaptures}>
-							Export
-						</Button>
-						<Button size="sm" tone="ghost" onClick={clearRejectedCaptures}>
-							Discard
-						</Button>
-					</>
-				}
-			>
-				These captures are private to this browser tab. Export them before
-				discarding if you need a record.
-			</Alert>
-		) : null;
-
-	const stoppingBroadcastNotice =
-		broadcastStatus === "stopping" ? (
-			<Alert tone="info" className="shrink-0" title="Finishing broadcast">
-				Finishing captions from the previous broadcast…
-			</Alert>
-		) : null;
 
 	const persistTitle = async (nextTitle: string) => {
 		setLocalTitle(nextTitle);
@@ -278,80 +822,9 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		}
 	};
 
-	const openSessionTools = () => setToolsOpen(true);
-
-	const controlBarLanguagePair: LanguagePair = languagePair ?? [
+	const resolvedLanguagePair: LanguagePair = languagePair ?? [
 		audienceLanguages[0] ?? defaultSourceLanguage,
 	];
-
-	const sessionToolsProps = session
-		? {
-				slug,
-				sessionId: session._id,
-				initialMappings: session.translationMappings,
-				initialRevisionId: session.translationMappingRevisionId,
-				audienceCodes: audienceLanguages,
-				sheetOpen: toolsOpen,
-				onSheetOpenChange: setToolsOpen,
-			}
-		: null;
-
-	const captionEmptyMessage = isConnected ? "Listening…" : "No captions yet";
-
-	const captionArea = showSetupHint ? (
-		<BroadcastSetupHint onOpenSessionTools={openSessionTools} />
-	) : isDual ? (
-		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden md:flex-row">
-			<CaptionColumnShell
-				className="min-h-0 flex-1"
-				languageCode={lang1}
-				channelTag="CH 01"
-			>
-				<OperatorCaptionFeed
-					operator={operatorCaptions}
-					className="p-4"
-					items={feedItems}
-					languageCode={lang1}
-					partialText={partialText}
-					showPartial={showPartialInColumn(lang1)}
-					emptyMessage={captionEmptyMessage}
-					animateEntries
-				/>
-			</CaptionColumnShell>
-			<CaptionColumnShell
-				className="min-h-0 flex-1"
-				languageCode={lang2}
-				channelTag="CH 02"
-			>
-				<CaptionFeed
-					className="p-4"
-					items={feedItems}
-					languageCode={lang2}
-					partialText={partialText}
-					showPartial={showPartialInColumn(lang2)}
-					emptyMessage={captionEmptyMessage}
-					animateEntries
-				/>
-			</CaptionColumnShell>
-		</div>
-	) : (
-		<CaptionColumnShell
-			className="min-h-0 flex-1"
-			languageCode={lang1}
-			channelTag="CH 01"
-		>
-			<OperatorCaptionFeed
-				operator={operatorCaptions}
-				className="p-4"
-				items={feedItems}
-				languageCode={lang1}
-				partialText={partialText}
-				showPartial
-				emptyMessage={captionEmptyMessage}
-				animateEntries
-			/>
-		</CaptionColumnShell>
-	);
 
 	const lostBroadcastNotice = hasLostBroadcast ? (
 		<Alert
@@ -386,6 +859,35 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		</Alert>
 	) : null;
 
+	const rejectedCapturesNotice =
+		rejectedCaptures.length > 0 ? (
+			<Alert
+				tone="warning"
+				className="shrink-0"
+				title={`${rejectedCaptures.length} caption${rejectedCaptures.length === 1 ? "" : "s"} not accepted`}
+				action={
+					<>
+						<Button size="sm" tone="secondary" onClick={exportRejectedCaptures}>
+							Export
+						</Button>
+						<Button size="sm" tone="ghost" onClick={clearRejectedCaptures}>
+							Discard
+						</Button>
+					</>
+				}
+			>
+				These captures are private to this browser tab. Export them before
+				discarding if you need a record.
+			</Alert>
+		) : null;
+
+	const stoppingBroadcastNotice =
+		broadcastStatus === "stopping" ? (
+			<Alert tone="info" className="shrink-0" title="Finishing broadcast">
+				Finishing captions from the previous broadcast…
+			</Alert>
+		) : null;
+
 	if (session === undefined) {
 		return <PageLoading message="Loading session…" />;
 	}
@@ -394,146 +896,59 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		return <SessionNotFound />;
 	}
 
+	const translationMappings: TranslationMapping[] = session.translationMappings;
+
 	return (
-		<OperatorChrome>
-			<main className="flex h-dvh flex-col">
-				<header data-hardware-bar className="shrink-0 px-4 py-2.5">
-					<div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3">
-						<Button tone="secondary" size="sm" render={<Link to="/" />}>
-							<Icon name="prev" size={14} />
-							Dashboard
-						</Button>
-						<div className="flex flex-wrap items-center justify-end gap-2">
-							{!isConnected ? <SoundToggle /> : null}
-							{voiceState === "connecting" && <ConnectingBadge />}
-							{session.isLive && <LiveBadge />}
-							{hasLostBroadcast ? (
-								<Badge tone="danger">Broadcast lost</Badge>
-							) : null}
-							{isConnected && sessionToolsProps ? (
-								<BroadcastLiveExtras
-									slug={slug}
-									sessionId={sessionToolsProps.sessionId}
-									initialMappings={sessionToolsProps.initialMappings}
-									initialRevisionId={sessionToolsProps.initialRevisionId}
-									audienceCodes={sessionToolsProps.audienceCodes}
-								/>
-							) : null}
-							{!isConnected && sessionToolsProps ? (
-								<div className="lg:hidden">
-									<BroadcastSessionTools {...sessionToolsProps} collapsed />
-								</div>
-							) : null}
-						</div>
-					</div>
-				</header>
-
-				<div className="mx-auto flex w-full max-w-7xl min-h-0 flex-1 flex-col p-4">
-					<div className={cn("mb-4 shrink-0", isConnected && "mb-3")}>
-						<EditableHeader
-							title={title}
-							description={description}
-							onTitleChange={persistTitle}
-							onDescriptionChange={persistDescription}
-							disabled={isConnected}
-							compact
-						/>
-					</div>
-
-					<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-						<div
-							className={cn(
-								"flex min-h-0 flex-1 gap-6 overflow-hidden",
-								isConnected ? "flex-col" : "flex-col lg:flex-row",
-							)}
-						>
-							<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden">
-								{lostBroadcastNotice}
-								{rejectedCapturesNotice}
-								{stoppingBroadcastNotice}
-								{captionArea}
-							</div>
-
-							{!isConnected && sessionToolsProps ? (
-								<BroadcastSessionTools
-									{...sessionToolsProps}
-									collapsed={false}
-									className="hidden lg:flex"
-								/>
-							) : null}
-						</div>
-					</div>
-
-					<BroadcastControlBar
-						className="mt-auto shrink-0 pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-						deviceId={deviceId}
-						onDeviceChange={handleDeviceChange}
-						voiceState={voiceState}
-						broadcastStatus={broadcastStatus}
-						onRecordPress={requestRecording}
-						languagePair={controlBarLanguagePair}
-						audienceLanguages={audienceLanguages}
-						onLanguageChange={changeLanguagePair}
-						onMicError={toast.error}
-					/>
-				</div>
-
-				<AlertDialog
-					open={stopConfirmOpen}
-					onOpenChange={(open) => {
-						if (!open) setStopConfirmBroadcastId(null);
-					}}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Stop broadcasting?</AlertDialogTitle>
-							<AlertDialogDescription>
-								Captions stop for everyone in the room. You can go live again
-								from this page.
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel>Keep going</AlertDialogCancel>
-							<AlertDialogAction tone="danger" onClick={confirmStop}>
-								Stop
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-				<AlertDialog
-					open={abandonConfirmOpen}
-					onOpenChange={(open) => {
-						if (!abandoningBroadcast && !open)
-							setAbandonConfirmBroadcastId(null);
-					}}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Abandon lost broadcast?</AlertDialogTitle>
-							<AlertDialogDescription>
-								This seals the broadcast at the highest caption ordinal the
-								server received. Any capture after that point cannot be
-								recovered.
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel disabled={abandoningBroadcast}>
-								Keep broadcast
-							</AlertDialogCancel>
-							<AlertDialogAction
-								tone="danger"
-								onClick={(event) => {
-									event.preventDefault();
-									void confirmAbandon();
-								}}
-								disabled={abandoningBroadcast}
-							>
-								{abandoningBroadcast ? "Abandoning…" : "Abandon tail"}
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			</main>
-		</OperatorChrome>
+		<BroadcastWorkspaceView
+			slug={slug}
+			title={title}
+			description={description}
+			onTitleChange={persistTitle}
+			onDescriptionChange={persistDescription}
+			spokenLanguages={spokenLanguages}
+			audienceLanguages={audienceLanguages}
+			isLive={session.isLive}
+			isConnected={isConnected}
+			voiceState={voiceState}
+			broadcastStatus={broadcastStatus}
+			broadcastStartedAt={broadcastStartedAt}
+			deviceId={deviceId}
+			onDeviceChange={handleDeviceChange}
+			audioDevices={audioDevices}
+			onRecordPress={requestRecording}
+			languagePair={resolvedLanguagePair}
+			onLanguageChange={changeLanguagePair}
+			feedItems={feedItems}
+			partialText={partialText}
+			operatorCaptions={operatorCaptions}
+			glossaryCount={translationMappings.length}
+			glossaryOpen={glossaryOpen}
+			onGlossaryOpenChange={setGlossaryOpen}
+			glossaryDialog={
+				<BroadcastGlossaryPanel
+					sessionId={session._id}
+					initialMappings={translationMappings}
+					initialRevisionId={session.translationMappingRevisionId}
+					audienceCodes={audienceLanguages}
+					trigger="none"
+					open={glossaryOpen}
+					onOpenChange={setGlossaryOpen}
+				/>
+			}
+			lostBroadcastNotice={lostBroadcastNotice}
+			rejectedCapturesNotice={rejectedCapturesNotice}
+			stoppingBroadcastNotice={stoppingBroadcastNotice}
+			stopConfirmOpen={stopConfirmOpen}
+			onStopConfirmOpenChange={(open) => {
+				if (!open) setStopConfirmBroadcastId(null);
+			}}
+			onConfirmStop={confirmStop}
+			abandonConfirmOpen={abandonConfirmOpen}
+			onAbandonConfirmOpenChange={(open) => {
+				if (!open) setAbandonConfirmBroadcastId(null);
+			}}
+			onConfirmAbandon={() => void confirmAbandon()}
+			abandoningBroadcast={abandoningBroadcast}
+		/>
 	);
 }

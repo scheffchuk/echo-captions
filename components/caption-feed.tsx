@@ -20,12 +20,14 @@ function captionFontSize(textScale: number) {
 const CaptionLine = memo(function CaptionLine({
 	text,
 	pending,
+	muted = false,
 	languageCode,
 	textScale,
 	animate,
 }: {
 	text: string;
 	pending: boolean;
+	muted?: boolean;
 	languageCode: string;
 	textScale: number;
 	animate?: boolean;
@@ -36,7 +38,9 @@ const CaptionLine = memo(function CaptionLine({
 				"font-normal leading-relaxed",
 				pending
 					? "text-muted-foreground caption-pending"
-					: "text-caption-foreground",
+					: muted
+						? "text-muted-foreground"
+						: "text-caption-foreground",
 				animate &&
 					"animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
 			)}
@@ -84,10 +88,13 @@ export function CaptionFeed({
 	languageCode,
 	partialText,
 	showPartial = false,
+	partialPrefix,
 	textScale = 1,
 	loadingMore = false,
 	emptyMessage,
 	animateEntries = false,
+	bottomAnchored = false,
+	fadeOlder = false,
 	className,
 	renderItemActions,
 	onLoadOlder,
@@ -97,10 +104,13 @@ export function CaptionFeed({
 	languageCode: string;
 	partialText?: string;
 	showPartial?: boolean;
+	partialPrefix?: string;
 	textScale?: number;
 	loadingMore?: boolean;
 	emptyMessage?: string;
 	animateEntries?: boolean;
+	bottomAnchored?: boolean;
+	fadeOlder?: boolean;
 	className?: string;
 	renderItemActions?: (commitId: string) => ReactNode;
 	onLoadOlder?: () => void;
@@ -279,7 +289,10 @@ export function CaptionFeed({
 					className,
 				)}
 			>
-				<div ref={contentRef} className="flex flex-col gap-4">
+				<div
+					ref={contentRef}
+					className={cn("flex flex-col gap-4", bottomAnchored && "mt-auto")}
+				>
 					{onLoadOlder && (canLoadOlder || loadingMore) ? (
 						<Button
 							type="button"
@@ -324,6 +337,7 @@ export function CaptionFeed({
 								<CaptionLine
 									text={display.text}
 									pending={display.pending}
+									muted={fadeOlder && index < items.length - 1}
 									languageCode={languageCode}
 									textScale={textScale}
 									animate={animateEntries && index === items.length - 1}
@@ -334,13 +348,16 @@ export function CaptionFeed({
 					})}
 					{showPartial && partialText ? (
 						<p
-							className="font-normal text-muted-foreground caption-pending leading-relaxed"
+							className={cn(
+								"font-normal text-muted-foreground caption-pending leading-relaxed",
+								(fadeOlder || partialPrefix) && "italic",
+							)}
 							style={{
 								fontSize: captionFontSize(textScale),
 								fontFamily: segmentFontFamily(languageCode),
 							}}
 						>
-							{partialText}
+							{partialPrefix ? `${partialPrefix}“${partialText}”` : partialText}
 						</p>
 					) : null}
 				</div>
@@ -369,7 +386,9 @@ export function CaptionColumnShell({
 	className,
 	showLabel = true,
 	bare = false,
-	channelTag,
+	roleHint,
+	headerLabel,
+	headerAction,
 }: {
 	languageCode: string;
 	children: React.ReactNode;
@@ -377,8 +396,12 @@ export function CaptionColumnShell({
 	showLabel?: boolean;
 	/** Edge-to-edge caption surface without card chrome. */
 	bare?: boolean;
-	channelTag?: string;
+	roleHint?: string;
+	headerLabel?: string;
+	headerAction?: React.ReactNode;
 }) {
+	const labelText = headerLabel ?? getCommonLanguageName(languageCode);
+
 	return (
 		<div
 			data-caption-bay={bare ? undefined : ""}
@@ -389,14 +412,14 @@ export function CaptionColumnShell({
 			)}
 		>
 			{showLabel ? (
-				<div className="flex shrink-0 items-center justify-between border-b border-border bg-card/70 px-4 py-2">
-					<p data-kit="label" className="text-foreground">
-						{channelTag ? `${channelTag} // ` : ""}
-						{getCommonLanguageName(languageCode)}
+				<div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card/70 px-4 py-2">
+					<p data-kit="label" className="min-w-0 truncate text-foreground">
+						<span>{labelText}</span>
+						{roleHint ? (
+							<span className="text-muted-foreground"> · {roleHint}</span>
+						) : null}
 					</p>
-					<span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-						{languageCode}
-					</span>
+					{headerAction ? <div className="shrink-0">{headerAction}</div> : null}
 				</div>
 			) : null}
 			{children}
