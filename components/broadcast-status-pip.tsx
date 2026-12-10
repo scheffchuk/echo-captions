@@ -11,7 +11,9 @@ export type BroadcastDisplayState =
 	| "connecting"
 	| "lost"
 	| "stopping"
-	| "idle";
+	| "idle"
+	| "not-started"
+	| "paused";
 
 export function deriveBroadcastDisplayState({
 	voiceState,
@@ -103,7 +105,7 @@ function StatusDot({ state }: { state: BroadcastDisplayState }) {
 	const colorClass =
 		state === "live" || state === "lost"
 			? "bg-[#d93025] shadow-[0_0_6px_rgba(217,48,37,0.55)]"
-			: state === "stopping"
+			: state === "stopping" || state === "paused"
 				? "bg-amber-600"
 				: "bg-foreground/30";
 
@@ -160,6 +162,20 @@ const STATUS_COPY: Record<
 		panelHeadline: "Ready",
 		subVerb: "ready",
 	},
+	"not-started": {
+		pipLabel: "NOT STARTED",
+		tag: "BROADCAST // NOT STARTED",
+		barHeadline: "NOT STARTED",
+		panelHeadline: "NOT STARTED",
+		subVerb: "not started",
+	},
+	paused: {
+		pipLabel: "PAUSED",
+		tag: "BROADCAST // PAUSED",
+		barHeadline: "PAUSED",
+		panelHeadline: "PAUSED",
+		subVerb: "paused",
+	},
 };
 
 export function BroadcastStatusPip({
@@ -168,11 +184,17 @@ export function BroadcastStatusPip({
 	className,
 }: {
 	state: BroadcastDisplayState;
-	elapsedLabel: string;
+	elapsedLabel?: string;
 	className?: string;
 }) {
 	const copy = STATUS_COPY[state];
-	const label = state === "live" ? `LIVE ${elapsedLabel}` : copy.pipLabel;
+
+	const label =
+		state === "live"
+			? elapsedLabel
+				? `LIVE ${elapsedLabel}`
+				: "LIVE"
+			: copy.pipLabel;
 
 	return (
 		<div
@@ -183,7 +205,12 @@ export function BroadcastStatusPip({
 			className={cn("shrink-0 normal-case", className)}
 		>
 			<StatusDot state={state} />
-			<span className={cn(state === "live" && "font-semibold tracking-wider")}>
+			<span
+				className={cn(
+					(state === "live" || state === "not-started" || state === "paused") &&
+						"font-semibold tracking-wider",
+				)}
+			>
 				{label}
 			</span>
 		</div>

@@ -96,6 +96,7 @@ export function CaptionFeed({
 	bottomAnchored = false,
 	fadeOlder = false,
 	className,
+	jumpButtonClassName,
 	renderItemActions,
 	onLoadOlder,
 	canLoadOlder = false,
@@ -112,6 +113,7 @@ export function CaptionFeed({
 	bottomAnchored?: boolean;
 	fadeOlder?: boolean;
 	className?: string;
+	jumpButtonClassName?: string;
 	renderItemActions?: (commitId: string) => ReactNode;
 	onLoadOlder?: () => void;
 	canLoadOlder?: boolean;
@@ -363,7 +365,12 @@ export function CaptionFeed({
 				</div>
 			</div>
 			{!pinnedToLatest && hasContent ? (
-				<div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+				<div
+					className={cn(
+						"pointer-events-none absolute inset-x-0 bottom-4 flex justify-center",
+						jumpButtonClassName,
+					)}
+				>
 					<Button
 						type="button"
 						round

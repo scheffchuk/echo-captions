@@ -1,9 +1,11 @@
-import { Copy, QrCode } from "lucide-react";
+import { Copy, Maximize2, QrCode } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { cn } from "@/lib/utils";
 import { getViewerUrl } from "@/lib/viewer-url";
 
 export function formatViewerUrlDisplay(url: string): string {
@@ -20,11 +22,102 @@ function useResolvedViewerUrl(slug: string): string {
 	return viewerUrl;
 }
 
-export function SharePanel({ slug }: { slug: string }) {
+export function ProjectQrOverlay({
+	open,
+	onClose,
+	viewerUrl,
+	displayUrl,
+	eventTitle,
+}: {
+	open: boolean;
+	onClose: () => void;
+	viewerUrl: string;
+	displayUrl: string;
+	eventTitle?: string;
+}) {
+	useEffect(() => {
+		if (!open) return;
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				onClose();
+			}
+		};
+
+		window.addEventListener("keydown", handleKeyDown);
+
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [open, onClose]);
+
+	if (!open || typeof document === "undefined") return null;
+
+	return createPortal(
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-label={
+				eventTitle
+					? `Projected QR code for ${eventTitle}`
+					: "Projected audience QR code"
+			}
+			data-project-qr-overlay
+			onClick={onClose}
+			onKeyDown={(event) => {
+				if (
+					event.key === "Escape" ||
+					event.key === "Enter" ||
+					event.key === " "
+				) {
+					event.preventDefault();
+					onClose();
+				}
+			}}
+			tabIndex={-1}
+			className="fixed inset-0 z-80 flex cursor-pointer flex-col items-center justify-center gap-6 bg-[#fbfbf9] p-6 text-center text-[#141413] normal-case sm:p-10"
+		>
+			{eventTitle ? (
+				<p className="max-w-2xl font-sans text-xl font-medium tracking-tight text-[#141413] sm:text-3xl">
+					{eventTitle}
+				</p>
+			) : null}
+
+			<div className="rounded-2xl border border-[#dad8d2] bg-white p-5 shadow-lg sm:p-7">
+				<LazyQRCode value={viewerUrl} size={280} />
+			</div>
+
+			<p className="max-w-full break-all font-mono text-base font-medium tracking-tight text-[#141413] sm:text-2xl">
+				{displayUrl}
+			</p>
+
+			<p className="font-mono text-xs text-[#64635e]">
+				Tap anywhere or press Esc to close
+			</p>
+		</div>,
+		document.body,
+	);
+}
+
+export function SharePanel({
+	slug,
+	layout = "inline",
+	showProjectQr = false,
+	eventTitle,
+	showAudienceHint = layout === "inline",
+	className,
+}: {
+	slug: string;
+	layout?: "inline" | "card";
+	showProjectQr?: boolean;
+	eventTitle?: string;
+	showAudienceHint?: boolean;
+	className?: string;
+}) {
 	const viewerUrl = useResolvedViewerUrl(slug);
 	const displayUrl = formatViewerUrlDisplay(viewerUrl);
 	const { state: copyState, copy } = useCopyToClipboard();
 	const copied = copyState === "copied";
+	const [projectOpen, setProjectOpen] = useState(false);
 
 	const copyLink = () =>
 		copy(
@@ -33,11 +126,72 @@ export function SharePanel({ slug }: { slug: string }) {
 			"Couldn't copy link. Try again.",
 		);
 
+	if (layout === "card") {
+		return (
+			<section
+				aria-label="Audience link"
+				className={cn("flex flex-col gap-3 normal-case", className)}
+			>
+				<p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+					audience
+				</p>
+				<div className="flex flex-col items-center gap-3">
+					<div className="rounded-xl border border-border/80 bg-white p-2.5 shadow-2xs">
+						<LazyQRCode value={viewerUrl} size={120} />
+					</div>
+					<p
+						title={viewerUrl}
+						className="w-full truncate text-center font-mono text-[11px] font-medium text-foreground select-all"
+					>
+						{displayUrl}
+					</p>
+				</div>
+				<div className="flex items-center gap-2">
+					<Button
+						type="button"
+						tone="secondary"
+						size="sm"
+						className="flex-1"
+						onClick={() => void copyLink()}
+						aria-label={copied ? "Link copied" : "Copy viewer link"}
+					>
+						{copied ? (
+							<Icon name="check" size={13} />
+						) : (
+							<Copy className="size-3.5" aria-hidden />
+						)}
+						{copied ? "copied" : "copy link"}
+					</Button>
+					{showProjectQr ? (
+						<Button
+							type="button"
+							tone="secondary"
+							size="sm"
+							className="flex-1"
+							onClick={() => setProjectOpen(true)}
+							aria-label="Project QR code full screen"
+						>
+							<Maximize2 className="size-3.5" aria-hidden />
+							project qr
+						</Button>
+					) : null}
+				</div>
+				<ProjectQrOverlay
+					open={projectOpen}
+					onClose={() => setProjectOpen(false)}
+					viewerUrl={viewerUrl}
+					displayUrl={displayUrl}
+					eventTitle={eventTitle}
+				/>
+			</section>
+		);
+	}
+
 	return (
 		<section
 			id="viewer-link-panel"
 			aria-label="Audience link"
-			className="space-y-2.5 normal-case"
+			className={cn("space-y-2.5 normal-case", className)}
 		>
 			<p className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
 				audience
@@ -53,7 +207,7 @@ export function SharePanel({ slug }: { slug: string }) {
 					>
 						{displayUrl}
 					</p>
-					<div>
+					<div className="flex flex-wrap items-center gap-2">
 						<Button
 							type="button"
 							tone="secondary"
@@ -68,12 +222,33 @@ export function SharePanel({ slug }: { slug: string }) {
 							)}
 							{copied ? "copied" : "copy link"}
 						</Button>
+						{showProjectQr ? (
+							<Button
+								type="button"
+								tone="secondary"
+								size="sm"
+								onClick={() => setProjectOpen(true)}
+								aria-label="Project QR code full screen"
+							>
+								<Maximize2 className="size-3.5" aria-hidden />
+								project qr
+							</Button>
+						) : null}
 					</div>
-					<p className="font-sans text-xs leading-snug text-muted-foreground">
-						Readers pick their own language.
-					</p>
+					{showAudienceHint ? (
+						<p className="font-sans text-xs leading-snug text-muted-foreground">
+							Readers pick their own language.
+						</p>
+					) : null}
 				</div>
 			</div>
+			<ProjectQrOverlay
+				open={projectOpen}
+				onClose={() => setProjectOpen(false)}
+				viewerUrl={viewerUrl}
+				displayUrl={displayUrl}
+				eventTitle={eventTitle}
+			/>
 		</section>
 	);
 }

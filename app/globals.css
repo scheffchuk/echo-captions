@@ -65,6 +65,7 @@
 	--muted-foreground: #64635e;
 	--border: #dad8d2;
 	--accent: #e9e8e3;
+	--text-caption: clamp(1.25rem, 1.15rem + 0.6vw, 1.5rem);
 }
 
 .viewer-high-contrast {
@@ -77,6 +78,21 @@
 
 .viewer-high-contrast .caption-pending {
 	color: #333333;
+}
+
+.viewer-high-contrast [data-status-pip],
+.viewer-high-contrast [data-viewer-bottom-key] {
+	color: #000000;
+	background: #ffffff;
+	box-shadow:
+		0 0 0 1.5px #000000,
+		0 2px 0 #000000;
+}
+
+.viewer-high-contrast [data-viewer-bottom-key][data-active] {
+	color: #ffffff;
+	background: #000000;
+	box-shadow: 0 2px 0 #000000;
 }
 
 @theme inline {
@@ -632,15 +648,14 @@
 			0 0 8px color-mix(in oklab, var(--key-color) 70%, transparent);
 	}
 
-	/* Live launchpad hardware card accent. */
+	/* Live launchpad hardware card (neutral outline, no coloured side border). */
 	& [data-live-card] {
 		position: relative;
-		border-radius: calc(12px * var(--corner-scale));
+		border-radius: calc(14px * var(--corner-scale));
 		background: var(--tex-matte), linear-gradient(180deg, #f6f5f2, #ebeae5);
 		box-shadow:
 			inset 0 1px 0 #fff,
-			inset 4px 0 0 var(--key-color),
-			0 0 0 1px color-mix(in oklab, var(--key-color) 35%, var(--line)),
+			0 0 0 1px var(--line),
 			0 14px 28px -16px rgb(0 0 0 / 0.22);
 	}
 
@@ -740,6 +755,114 @@
 		color: var(--dim);
 		background: rgb(0 0 0 / 0.06);
 		box-shadow: inset 0 1px 0 rgb(0 0 0 / 0.08);
+	}
+
+	/* Reader-first viewer floating bottom key (raised #f8f8f5 hardware keycap). */
+	& [data-viewer-bottom-key] {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		height: 44px;
+		padding: 0 18px;
+		border: 0;
+		border-radius: 9999px;
+		font-size: 13px;
+		line-height: 1;
+		white-space: nowrap;
+		color: var(--ink);
+		background: #f8f8f5;
+		box-shadow:
+			inset 0 1px 0 #fff,
+			0 0 0 1px #d2d2cc,
+			0 2px 0 #bdbdb7,
+			0 12px 24px -10px rgb(0 0 0 / 0.2);
+		cursor: pointer;
+		transition:
+			translate 60ms,
+			box-shadow 60ms;
+	}
+
+	& [data-viewer-bottom-key]:active {
+		translate: 0 2px;
+		box-shadow:
+			inset 0 1px 0 #fff,
+			0 0 0 1px #d2d2cc;
+	}
+
+	& [data-viewer-bottom-key]:focus-visible {
+		outline: 2px solid var(--key-color);
+		outline-offset: 2px;
+	}
+
+	& [data-viewer-bottom-key][data-active] {
+		color: #ffffff;
+		background: var(--key-color);
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.25),
+			0 2px 0 var(--key-color-edge),
+			0 12px 24px -10px rgb(0 0 0 / 0.25);
+	}
+
+	/* Keep viewer language buttons in natural case (avoid hardware uppercase). */
+	& [data-kit="button"][data-viewer-lang-btn]:not(#_):not(#_):not(#_):not(#_) {
+		text-transform: none;
+		letter-spacing: 0;
+	}
+
+	/* Viewer bottom settings sheet sits flush above the safe area with max width. */
+	& [data-kit="drawer"][data-viewer-sheet]:not(#_):not(#_):not(#_) {
+		z-index: 50;
+		width: min(480px, calc(100% - 20px));
+	}
+
+	/* Four-step Aa segmented control inside the viewer settings sheet. */
+	& [data-viewer-text-size] {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 4px;
+		width: 100%;
+		padding: 4px;
+		border-radius: calc(12px * var(--corner-scale));
+		background: rgb(0 0 0 / 0.06);
+		box-shadow:
+			inset 0 1px 2px rgb(0 0 0 / 0.1),
+			0 1px 0 rgb(255 255 255 / 0.85);
+	}
+
+	& [data-viewer-text-size-item] {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 44px;
+		border: 0;
+		border-radius: calc(9px * var(--corner-scale));
+		color: var(--ink);
+		background: transparent;
+		text-transform: none;
+		letter-spacing: 0;
+		cursor: pointer;
+		transition:
+			background 120ms,
+			color 120ms,
+			box-shadow 120ms;
+	}
+
+	& [data-viewer-text-size-item]:hover:not([aria-checked="true"]) {
+		background: rgb(255 255 255 / 0.55);
+	}
+
+	& [data-viewer-text-size-item][aria-checked="true"] {
+		color: #ffffff;
+		background: var(--key-color);
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.25),
+			0 2px 0 var(--key-color-edge);
+	}
+
+	& [data-viewer-text-size-item]:focus-visible {
+		outline: 2px solid var(--key-color);
+		outline-offset: 2px;
 	}
 }
 
