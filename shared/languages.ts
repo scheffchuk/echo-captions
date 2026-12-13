@@ -40,8 +40,6 @@ export const COMMON_LANGUAGES = [
 
 type LanguageCode = (typeof COMMON_LANGUAGES)[number]["code"];
 
-export const MAX_SPOKEN_LANGUAGES = 3;
-
 const SUPPORTED_SET = new Set<string>(
 	COMMON_LANGUAGES.map((language) => language.code),
 );

@@ -65,7 +65,6 @@ async function seedCaptionBroadcast(
 			title: "Caption event",
 			slug: "caption-event",
 			ownerId: operatorId,
-			spokenLanguages: ["en"],
 			audienceLanguages,
 			lastCommitSequence: 0,
 			lastBroadcastSequence: 0,
@@ -330,10 +329,6 @@ describe("Convex-owned caption acceptance", () => {
 		const { operator, sessionId, broadcastId } = await seedCaptionBroadcast(t, [
 			"en",
 		]);
-
-		await t.run((ctx) =>
-			ctx.db.patch(sessionId, { spokenLanguages: ["en", "ja"] }),
-		);
 
 		const pending = await operator.mutation(api.captions.acceptCommit, {
 			sessionId,

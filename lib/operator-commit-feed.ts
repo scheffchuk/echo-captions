@@ -1,12 +1,15 @@
 import type { CaptionFeedItem } from "@/lib/caption-feed-items";
-import type { CaptionSegment } from "@/lib/segment-display";
+import type { CaptionEntity, CaptionSegment } from "@/lib/segment-display";
 
 export type OperatorCommitProjection = {
 	commitId: string;
+	broadcastId?: string;
 	broadcastSequence: number;
 	commitOrdinal: number;
 	sourceText: string;
 	sourceLanguage: string;
+	speakerId?: string;
+	entities?: readonly CaptionEntity[];
 	translations: Record<string, string>;
 	status: "pending" | "translated" | "failed";
 	segmentStatus?: "translated" | "failed" | null;
@@ -15,9 +18,8 @@ export type OperatorCommitProjection = {
 export function operatorCommitsToFeedItems(
 	commits: readonly OperatorCommitProjection[] | undefined,
 ): CaptionFeedItem[] {
-	return (commits ?? []).map((commit) => ({
-		id: commit.commitId,
-		segment: {
+	return (commits ?? []).map((commit) => {
+		const segment: CaptionSegment = {
 			sourceText: commit.sourceText,
 			sourceLanguage: commit.sourceLanguage,
 			translations: commit.translations,
@@ -25,8 +27,25 @@ export function operatorCommitsToFeedItems(
 				commit.status === "pending" && commit.segmentStatus
 					? commit.segmentStatus
 					: mapCommitStatus(commit.status),
-		},
-	}));
+		};
+
+		if (commit.broadcastId !== undefined) {
+			segment.broadcastId = commit.broadcastId;
+		}
+
+		if (commit.speakerId !== undefined) {
+			segment.speakerId = commit.speakerId;
+		}
+
+		if (commit.entities !== undefined) {
+			segment.entities = commit.entities;
+		}
+
+		return {
+			id: commit.commitId,
+			segment,
+		};
+	});
 }
 
 export function mergeOperatorCommitProjections(

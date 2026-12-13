@@ -3,9 +3,11 @@ import {
 	paginationResultValidator,
 } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { formatSpeakerLabel } from "../shared/speakers";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
 import { requireCurrentOperatorId } from "./lib/auth";
+import { listBroadcastSpeakersBySession } from "./lib/broadcasts";
 import { getAvailableOwnedSession } from "./lib/sessions";
 
 const MAX_TRANSCRIPT_SEGMENTS = 1_000;
@@ -16,8 +18,10 @@ const segmentValidator = v.object({
 	_id: v.id("segments"),
 	_creationTime: v.number(),
 	sessionId: v.id("sessions"),
+	broadcastId: v.optional(v.id("broadcasts")),
 	sourceText: v.string(),
 	sourceLanguage: v.string(),
+	speakerId: v.optional(v.string()),
 	status: v.union(v.literal("translated"), v.literal("failed")),
 	translations: v.record(v.string(), v.string()),
 	error: v.optional(v.string()),
@@ -42,7 +46,26 @@ async function readTranscriptText(ctx: QueryCtx, sessionId: Id<"sessions">) {
 		});
 	}
 
-	const transcript = segments.map((segment) => segment.sourceText).join("\n");
+	const speakersByBroadcast = await listBroadcastSpeakersBySession(
+		ctx,
+		sessionId,
+	);
+
+	const transcript = segments
+		.map((segment) => {
+			const speakers = speakersByBroadcast[segment.broadcastId];
+
+			const speakerLabel = formatSpeakerLabel(
+				segment.speakerId,
+				speakers?.aliases,
+				speakers?.names,
+			);
+
+			return speakerLabel
+				? `${speakerLabel}: ${segment.sourceText}`
+				: segment.sourceText;
+		})
+		.join("\n");
 
 	if (transcript.length > MAX_TRANSCRIPT_CHARS) {
 		throw new ConvexError({
@@ -54,20 +77,40 @@ async function readTranscriptText(ctx: QueryCtx, sessionId: Id<"sessions">) {
 	return transcript;
 }
 
+type PublicSegmentRecord = {
+	_id: Id<"segments">;
+	_creationTime: number;
+	sessionId: Id<"sessions">;
+	broadcastId: Id<"broadcasts">;
+	sourceText: string;
+	sourceLanguage: string;
+	speakerId?: string;
+	status: "translated" | "failed";
+	translations: Record<string, string>;
+	error?: string;
+};
+
 const toPublicSegment = (segment: Doc<"segments">) => {
-	const publicSegment = {
+	const publicSegment: PublicSegmentRecord = {
 		_id: segment._id,
 		_creationTime: segment._creationTime,
 		sessionId: segment.sessionId,
+		broadcastId: segment.broadcastId,
 		sourceText: segment.sourceText,
 		sourceLanguage: segment.sourceLanguage,
 		status: segment.status,
 		translations: segment.translations,
 	};
 
-	if (segment.error === undefined) return publicSegment;
+	if (segment.speakerId !== undefined) {
+		publicSegment.speakerId = segment.speakerId;
+	}
 
-	return { ...publicSegment, error: segment.error };
+	if (segment.error !== undefined) {
+		publicSegment.error = segment.error;
+	}
+
+	return publicSegment;
 };
 
 export const listBySession = query({

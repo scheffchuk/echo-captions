@@ -42,6 +42,8 @@ export function BroadcastControlPanel({
 	onRecordPress,
 	glossaryCount,
 	onOpenGlossary,
+	speechSummary,
+	onOpenSpeechSettings,
 	languagePair,
 	audienceLanguages,
 	onLanguageChange,
@@ -66,6 +68,8 @@ export function BroadcastControlPanel({
 	onRecordPress: () => void;
 	glossaryCount: number;
 	onOpenGlossary: () => void;
+	speechSummary?: string;
+	onOpenSpeechSettings?: () => void;
 	languagePair: LanguagePair;
 	audienceLanguages: string[];
 	onLanguageChange: (pair: LanguagePair) => void;
@@ -155,6 +159,23 @@ export function BroadcastControlPanel({
 
 			<div className="mt-auto pt-5">
 				<div className="divide-y divide-border/80 border-t border-border">
+					{onOpenSpeechSettings ? (
+						<button
+							type="button"
+							onClick={onOpenSpeechSettings}
+							className="flex w-full items-center justify-between gap-3 py-2.5 text-left font-mono text-xs transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+						>
+							<span className="text-muted-foreground">speech</span>
+							<span className="inline-flex min-w-0 items-center gap-1 text-foreground">
+								<span className="truncate">{speechSummary ?? "scribe v3"}</span>
+								<ChevronRight
+									className="size-3.5 shrink-0 opacity-65"
+									aria-hidden
+								/>
+							</span>
+						</button>
+					) : null}
+
 					<button
 						type="button"
 						onClick={onOpenGlossary}

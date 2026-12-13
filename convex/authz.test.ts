@@ -37,7 +37,6 @@ async function seedOperator(t: ReturnType<typeof convexTest>) {
 			title: "Protected session",
 			slug: "protected-session",
 			ownerId: operatorId,
-			spokenLanguages: ["en"],
 			audienceLanguages: ["en"],
 			lastCommitSequence: 0,
 			lastBroadcastSequence: 0,

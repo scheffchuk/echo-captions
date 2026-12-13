@@ -10,7 +10,10 @@ import {
 	BroadcastCommandError,
 } from "@/hooks/broadcast-model";
 import { useRejectedCaptureOwner } from "@/hooks/rejected-capture-owner";
-import { useLiveRealtimeConnection } from "@/hooks/use-realtime-connection";
+import {
+	type RealtimeConnectConfig,
+	useLiveRealtimeConnection,
+} from "@/hooks/use-realtime-connection";
 
 export type BroadcastVoiceState = "idle" | "connecting" | "recording";
 
@@ -27,6 +30,7 @@ type RecordingBindings = {
 	sessionId: Id<"sessions"> | undefined;
 	recoverableBroadcastId: Id<"broadcasts"> | null | undefined;
 	onError: ((message: string) => void) | undefined;
+	onWarning: ((message: string) => void) | undefined;
 	adapters: Omit<
 		Parameters<
 			ReturnType<typeof createBroadcastCoordinator>["update"]
@@ -48,7 +52,10 @@ function applyCoordinatorBindings(
 			connect: () =>
 				current.adapters.connect({
 					onCommit: coordinator.offerCapture,
+					onCommitMetadata: coordinator.offerCommitMetadata,
+					onSpeakersUpdate: coordinator.offerSpeakersUpdate,
 					onError: coordinator.handleRealtimeError,
+					onWarning: current.onWarning,
 				}),
 		},
 	});
@@ -58,12 +65,16 @@ export function useBroadcastRecording({
 	sessionId,
 	deviceId,
 	recoverableBroadcastId,
+	connectConfig,
 	onError,
+	onWarning,
 }: {
 	sessionId: Id<"sessions"> | undefined;
 	deviceId: string;
 	recoverableBroadcastId?: Id<"broadcasts"> | null;
+	connectConfig?: RealtimeConnectConfig;
 	onError?: (message: string) => void;
+	onWarning?: (message: string) => void;
 }) {
 	const rejectedCaptureOwner = useRejectedCaptureOwner();
 	const { useCommands } = useBroadcastAdapters();
@@ -75,6 +86,8 @@ export function useBroadcastRecording({
 		abandon,
 		heartbeat,
 		acceptCommit,
+		attachCommitMetadata,
+		syncSpeakers,
 		getScribeToken,
 	} = useCommands();
 
@@ -87,6 +100,8 @@ export function useBroadcastRecording({
 	const realtime = useLiveRealtimeConnection({
 		sessionId,
 		deviceId,
+		connectConfig,
+		onWarning,
 		getScribeToken,
 	});
 
@@ -94,6 +109,7 @@ export function useBroadcastRecording({
 		sessionId,
 		recoverableBroadcastId,
 		onError,
+		onWarning,
 		adapters: {
 			connect: realtime.connect,
 			disconnect: realtime.disconnect,
@@ -107,6 +123,14 @@ export function useBroadcastRecording({
 			},
 			acceptCommit: async (args: Parameters<typeof acceptCommit>[0]) => {
 				await acceptCommit(args);
+			},
+			attachCommitMetadata: async (
+				args: Parameters<typeof attachCommitMetadata>[0],
+			) => {
+				await attachCommitMetadata(args);
+			},
+			syncSpeakers: async (args: Parameters<typeof syncSpeakers>[0]) => {
+				await syncSpeakers(args);
 			},
 		},
 	};
@@ -152,6 +176,7 @@ export function useBroadcastRecording({
 			sessionId,
 			recoverableBroadcastId,
 			onError,
+			onWarning,
 			adapters: {
 				connect: realtime.connect,
 				disconnect: realtime.disconnect,
@@ -166,12 +191,21 @@ export function useBroadcastRecording({
 				acceptCommit: async (args: Parameters<typeof acceptCommit>[0]) => {
 					await acceptCommit(args);
 				},
+				attachCommitMetadata: async (
+					args: Parameters<typeof attachCommitMetadata>[0],
+				) => {
+					await attachCommitMetadata(args);
+				},
+				syncSpeakers: async (args: Parameters<typeof syncSpeakers>[0]) => {
+					await syncSpeakers(args);
+				},
 			},
 		});
 	}, [
 		sessionId,
 		recoverableBroadcastId,
 		onError,
+		onWarning,
 		realtime.connect,
 		realtime.disconnect,
 		start,
@@ -180,6 +214,8 @@ export function useBroadcastRecording({
 		abandon,
 		heartbeat,
 		acceptCommit,
+		attachCommitMetadata,
+		syncSpeakers,
 	]);
 
 	const run = (command: BroadcastCommand) => {
@@ -208,6 +244,9 @@ export function useBroadcastRecording({
 		isConnected: realtime.isConnected,
 		voiceState,
 		partialText: realtime.partialTranscript,
+		partialSpeakerLabel: realtime.partialSpeakerLabel,
+		turnProbability: realtime.turnProbability,
+		liveSpeakerState: realtime.liveSpeakerState,
 		optimisticCaptures: snapshot.optimisticCaptures,
 		rejectedCaptures: snapshot.rejectedCaptures,
 		clearRejectedCaptures,

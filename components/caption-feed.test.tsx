@@ -280,4 +280,70 @@ describe("CaptionFeed auto-scroll", () => {
 			expect(scroll.scrollTop).toBe(560);
 		});
 	});
+
+	it("renders speaker labels on speaker changes and updates them when speakers merge or are named", () => {
+		const items: CaptionFeedItem[] = [
+			{
+				id: "seg-1",
+				segment: segment("Welcome everyone.", {
+					broadcastId: "b-1",
+					speakerId: "speaker_0",
+				}),
+			},
+			{
+				id: "seg-2",
+				segment: segment("Thanks for joining us.", {
+					broadcastId: "b-1",
+					speakerId: "speaker_1",
+				}),
+			},
+			{
+				id: "seg-3",
+				segment: segment("Let's get started.", {
+					broadcastId: "b-1",
+					speakerId: "speaker_2",
+				}),
+			},
+		];
+
+		const { container, rerender } = render(
+			<CaptionFeed
+				items={items}
+				languageCode="en"
+				speakersByBroadcast={{
+					"b-1": { aliases: {}, names: {} },
+				}}
+			/>,
+		);
+
+		const initialHeaders = Array.from(
+			container.querySelectorAll("[data-caption-speaker]"),
+		).map((node) => node.textContent);
+
+		expect(initialHeaders).toEqual(["Speaker 1", "Speaker 2", "Speaker 3"]);
+
+		// Merge speaker_1 into speaker_0 and infer Dana Kim as speaker_0's name:
+		// seg-1 and seg-2 now share "Dana Kim", so seg-2's redundant header collapses.
+		rerender(
+			<CaptionFeed
+				items={items}
+				languageCode="en"
+				speakersByBroadcast={{
+					"b-1": {
+						aliases: { speaker_1: "speaker_0" },
+						names: { speaker_0: "Dana Kim" },
+					},
+				}}
+				partialText="And now for our first topic"
+				partialSpeakerLabel="Speaker 3"
+				showPartial
+			/>,
+		);
+
+		const updatedHeaders = Array.from(
+			container.querySelectorAll("[data-caption-speaker]"),
+		).map((node) => node.textContent);
+
+		expect(updatedHeaders).toEqual(["Dana Kim", "Speaker 3"]);
+	});
 });

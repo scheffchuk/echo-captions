@@ -12,6 +12,10 @@ import type { CaptionFeedItem } from "@/lib/caption-feed-items";
 import { getCommonLanguageName, segmentFontFamily } from "@/lib/languages";
 import { getSegmentDisplay } from "@/lib/segment-display";
 import { cn } from "@/lib/utils";
+import {
+	type BroadcastSpeakerState,
+	formatSpeakerLabel,
+} from "@/shared/speakers";
 
 function captionFontSize(textScale: number) {
 	return `calc(var(--text-caption) * ${textScale})`;
@@ -86,7 +90,9 @@ function findFirstVisibleRow(
 export function CaptionFeed({
 	items,
 	languageCode,
+	speakersByBroadcast,
 	partialText,
+	partialSpeakerLabel,
 	showPartial = false,
 	partialPrefix,
 	textScale = 1,
@@ -103,7 +109,9 @@ export function CaptionFeed({
 }: {
 	items: CaptionFeedItem[];
 	languageCode: string;
+	speakersByBroadcast?: Record<string, BroadcastSpeakerState>;
 	partialText?: string;
+	partialSpeakerLabel?: string;
 	showPartial?: boolean;
 	partialPrefix?: string;
 	textScale?: number;
@@ -281,6 +289,24 @@ export function CaptionFeed({
 		setPinnedToLatest(true);
 	};
 
+	const resolveItemSpeaker = (item: CaptionFeedItem): string | undefined => {
+		if (!item.segment.speakerId) return undefined;
+
+		const state = item.segment.broadcastId
+			? speakersByBroadcast?.[item.segment.broadcastId]
+			: undefined;
+
+		return formatSpeakerLabel(
+			item.segment.speakerId,
+			state?.aliases,
+			state?.names,
+		);
+	};
+
+	const lastResolvedSpeaker = lastItem
+		? resolveItemSpeaker(lastItem)
+		: undefined;
+
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col">
 			<div
@@ -329,6 +355,16 @@ export function CaptionFeed({
 					) : null}
 					{items.map((item, index) => {
 						const display = getSegmentDisplay(item.segment, languageCode);
+						const speakerLabel = resolveItemSpeaker(item);
+						const previousItem = index > 0 ? items[index - 1] : undefined;
+
+						const previousSpeakerLabel = previousItem
+							? resolveItemSpeaker(previousItem)
+							: undefined;
+
+						const showSpeakerHeader =
+							speakerLabel !== undefined &&
+							speakerLabel !== previousSpeakerLabel;
 
 						return (
 							<div
@@ -336,6 +372,14 @@ export function CaptionFeed({
 								data-caption-id={item.id}
 								className="caption-row"
 							>
+								{showSpeakerHeader ? (
+									<p
+										data-caption-speaker
+										className="mb-0.5 font-mono text-[11px] font-medium tracking-wide text-muted-foreground"
+									>
+										{speakerLabel}
+									</p>
+								) : null}
 								<CaptionLine
 									text={display.text}
 									pending={display.pending}
@@ -349,18 +393,31 @@ export function CaptionFeed({
 						);
 					})}
 					{showPartial && partialText ? (
-						<p
-							className={cn(
-								"font-normal text-muted-foreground caption-pending leading-relaxed",
-								(fadeOlder || partialPrefix) && "italic",
-							)}
-							style={{
-								fontSize: captionFontSize(textScale),
-								fontFamily: segmentFontFamily(languageCode),
-							}}
-						>
-							{partialPrefix ? `${partialPrefix}“${partialText}”` : partialText}
-						</p>
+						<div>
+							{partialSpeakerLabel &&
+							partialSpeakerLabel !== lastResolvedSpeaker ? (
+								<p
+									data-caption-speaker
+									className="mb-0.5 font-mono text-[11px] font-medium tracking-wide text-muted-foreground"
+								>
+									{partialSpeakerLabel}
+								</p>
+							) : null}
+							<p
+								className={cn(
+									"font-normal text-muted-foreground caption-pending leading-relaxed",
+									(fadeOlder || partialPrefix) && "italic",
+								)}
+								style={{
+									fontSize: captionFontSize(textScale),
+									fontFamily: segmentFontFamily(languageCode),
+								}}
+							>
+								{partialPrefix
+									? `${partialPrefix}“${partialText}”`
+									: partialText}
+							</p>
+						</div>
 					) : null}
 				</div>
 			</div>

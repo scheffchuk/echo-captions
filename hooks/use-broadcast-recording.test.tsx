@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import type { ScribeHookOptions, ScribeStatus } from "@elevenlabs/react";
 import { act, render, renderHook } from "@testing-library/react";
 import { ConvexError } from "convex/values";
 import {
@@ -22,6 +21,8 @@ import {
 import { RejectedCaptureOwnerProvider } from "@/hooks/rejected-capture-owner";
 import { useBroadcastRecording } from "@/hooks/use-broadcast-recording";
 import type { RealtimeScribeHandlers } from "@/hooks/use-realtime-connection";
+import type { ScribeStatus } from "@/hooks/use-scribe-v3";
+import type { ScribeRealtimeListeners } from "@/lib/scribe-realtime";
 import { testId } from "@/test/ids";
 
 const sessionId = testId("sessions", "recording-session");
@@ -41,7 +42,7 @@ function deferred<A>() {
 }
 
 function makeRecordingAdapters() {
-	let connectionCallbacks: ScribeHookOptions = {};
+	let connectionCallbacks: Partial<RealtimeScribeHandlers> = {};
 	let status: ScribeStatus = "disconnected";
 	let connection: { close: () => void } | null = null;
 	let mediaReleased = true;
@@ -49,7 +50,26 @@ function makeRecordingAdapters() {
 	let acknowledgeConnect = true;
 	let closingCaption: string | null = null;
 	let handlersAttached = false;
+	let nextSegmentIndex = 0;
 	const listeners = new Set<() => void>();
+
+	const emitCaption = (text: string) => {
+		const segmentIndex = nextSegmentIndex++;
+
+		connectionCallbacks.onCommittedTranscriptWithTimestamps?.({
+			message_type: "committed_transcript_with_timestamps",
+			segment_index: segmentIndex,
+			text,
+			words: [],
+		});
+
+		connectionCallbacks.onDiarizedTranscript?.({
+			message_type: "diarized_transcript",
+			segment_index: segmentIndex,
+			text,
+			words: [{ text, type: "word", speaker_id: "speaker_0" }],
+		});
+	};
 
 	const notify = () => {
 		for (const listener of listeners) listener();
@@ -91,6 +111,10 @@ function makeRecordingAdapters() {
 		})),
 		heartbeat: vi.fn(async () => null),
 		acceptCommit: vi.fn<BroadcastCommands["acceptCommit"]>(async () => receipt),
+		attachCommitMetadata: vi.fn<BroadcastCommands["attachCommitMetadata"]>(
+			async () => null,
+		),
+		syncSpeakers: vi.fn<BroadcastCommands["syncSpeakers"]>(async () => null),
 		getScribeToken: vi.fn(async () => ({ token: "test-token" })),
 	} satisfies BroadcastCommands;
 
@@ -100,11 +124,7 @@ function makeRecordingAdapters() {
 		status = "disconnected";
 		notify();
 
-		if (closingCaption)
-			connectionCallbacks.onCommittedTranscriptWithTimestamps?.({
-				text: closingCaption,
-				words: [],
-			});
+		if (closingCaption) emitCaption(closingCaption);
 
 		if (acknowledgeDisconnect) connectionCallbacks.onDisconnect?.();
 	});
@@ -114,16 +134,18 @@ function makeRecordingAdapters() {
 			mediaReleased = false;
 			connection = { close };
 			status = "connected";
+			nextSegmentIndex = 0;
 			notify();
 		}),
 		disconnect: close,
 		getConnection: () => connection,
 		clearTranscripts: () => {},
-		registerHandlers: (handlers: RealtimeScribeHandlers) => {
+		updateKeyterms: vi.fn(() => true),
+		registerHandlers: (handlers: ScribeRealtimeListeners) => {
 			handlersAttached = true;
 			connectionCallbacks = handlers;
 
-			if (acknowledgeConnect) handlers.onConnect();
+			if (acknowledgeConnect) handlers.onOpen?.();
 
 			return () => {
 				handlersAttached = false;
@@ -181,11 +203,7 @@ function makeRecordingAdapters() {
 		setClosingCaption: (value: string) => {
 			closingCaption = value;
 		},
-		caption: (text: string) =>
-			connectionCallbacks.onCommittedTranscriptWithTimestamps?.({
-				text,
-				words: [],
-			}),
+		caption: emitCaption,
 		connectionCallbacks: () => connectionCallbacks,
 	};
 }
@@ -735,6 +753,7 @@ describe("mounted Broadcast recording", () => {
 		});
 		act(() => {
 			previous.onCommittedTranscriptWithTimestamps?.({
+				message_type: "committed_transcript_with_timestamps",
 				text: "Old connection text",
 				words: [],
 			});

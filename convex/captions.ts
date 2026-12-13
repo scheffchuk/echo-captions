@@ -6,7 +6,7 @@ import {
 import { v } from "convex/values";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalAction,
 	internalMutation,
@@ -19,6 +19,7 @@ import { convexConfigLayer } from "./effect/config";
 import { requireCurrentOperatorId } from "./lib/auth";
 import {
 	acceptBroadcastCommit,
+	attachBroadcastCommitMetadata,
 	completeBroadcastCommit,
 	retryBroadcastCommit,
 	type TargetCompletion,
@@ -30,6 +31,7 @@ import { translationDocuments } from "./lib/translationMappings";
 import {
 	acceptedCommitTableValidator,
 	acceptedCommitTargetStatusValidator,
+	detectedEntityValidator,
 	segmentStatusValidator,
 	translationMappingValidator,
 } from "./schema";
@@ -80,9 +82,22 @@ export const acceptCommit = mutation({
 		commitId: v.string(),
 		sourceText: v.string(),
 		sourceLanguage: v.string(),
+		speakerId: v.optional(v.string()),
+		entities: v.optional(v.array(detectedEntityValidator)),
 	},
 	returns: acceptedCommitReceiptValidator,
 	handler: (ctx, args) => acceptBroadcastCommit(ctx, args),
+});
+
+export const attachCommitMetadata = mutation({
+	args: {
+		sessionId: v.id("sessions"),
+		commitId: v.string(),
+		speakerId: v.optional(v.string()),
+		entities: v.optional(v.array(detectedEntityValidator)),
+	},
+	returns: v.null(),
+	handler: (ctx, args) => attachBroadcastCommitMetadata(ctx, args),
 });
 
 export const retryCommit = mutation({
@@ -91,12 +106,35 @@ export const retryCommit = mutation({
 	handler: (ctx, args) => retryBroadcastCommit(ctx, args),
 });
 
+type OperatorCommitRecord = {
+	acceptedCommitId: Id<"acceptedCommits">;
+	commitId: string;
+	sessionId: Id<"sessions">;
+	broadcastId: Id<"broadcasts">;
+	broadcastSequence: number;
+	commitOrdinal: number;
+	sequence: number;
+	sourceText: string;
+	sourceLanguage: string;
+	speakerId?: string;
+	entities?: Doc<"acceptedCommits">["entities"];
+	translationTargets: string[];
+	status: Doc<"acceptedCommits">["status"];
+	targetCount: number;
+	completedTargetCount: number;
+	failedTargetCount: number;
+	translations: Record<string, string>;
+	segmentId: Id<"segments"> | null;
+	segmentStatus: "translated" | "failed" | null;
+	error?: string;
+};
+
 async function toOperatorCommit(ctx: QueryCtx, commit: AcceptedCommit) {
 	const segment = commit.segmentId
 		? await ctx.db.get("segments", commit.segmentId)
 		: null;
 
-	const operatorCommit = {
+	const operatorCommit: OperatorCommitRecord = {
 		acceptedCommitId: commit._id,
 		commitId: commit.commitId,
 		sessionId: commit.sessionId,
@@ -116,11 +154,19 @@ async function toOperatorCommit(ctx: QueryCtx, commit: AcceptedCommit) {
 		segmentStatus: segment?.status ?? null,
 	};
 
+	const speakerId = commit.speakerId ?? segment?.speakerId;
+
+	if (speakerId !== undefined) operatorCommit.speakerId = speakerId;
+
+	const entities = commit.entities ?? segment?.entities;
+
+	if (entities !== undefined) operatorCommit.entities = entities;
+
 	const error = commit.error ?? segment?.error;
 
-	if (!error) return operatorCommit;
+	if (error) operatorCommit.error = error;
 
-	return { ...operatorCommit, error };
+	return operatorCommit;
 }
 
 export const listOperatorCommits = query({

@@ -96,7 +96,6 @@ function WorkspaceHarness({
 			description="Hall B · English talk"
 			onTitleChange={vi.fn()}
 			onDescriptionChange={vi.fn()}
-			spokenLanguages={["en"]}
 			audienceLanguages={["en", "ja", "ko"]}
 			isLive={isConnected}
 			isConnected={isConnected}
@@ -196,8 +195,8 @@ describe("BroadcastWorkspaceView Option C", () => {
 		expect(formatElapsedSeconds(0)).toBe("00:00:00");
 		expect(formatElapsedSeconds(42 * 60 + 18)).toBe("00:42:18");
 		expect(formatElapsedSeconds(3661)).toBe("01:01:01");
-		expect(formatLanguageRoute(["en"], ["en", "ja", "ko"])).toBe("en → ja, ko");
-		expect(formatLanguageRoute(["en"], ["en"])).toBe("en");
+		expect(formatLanguageRoute(["en", "ja", "ko"])).toBe("en, ja, ko");
+		expect(formatLanguageRoute(["en"])).toBe("en");
 	});
 
 	it("renders the Option C split panel without CH tags or setup checklist", async () => {

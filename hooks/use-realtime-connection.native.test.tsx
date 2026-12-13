@@ -3,6 +3,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLiveRealtimeConnection } from "@/hooks/use-realtime-connection";
+import type { ScribeServerMessage } from "@/lib/scribe-realtime";
 import { testId } from "@/test/ids";
 
 class ControlledWebSocket extends EventTarget {
@@ -11,13 +12,18 @@ class ControlledWebSocket extends EventTarget {
 	static CLOSING = 2;
 	static CLOSED = 3;
 	static instances: ControlledWebSocket[] = [];
+	readonly url: string;
+	readonly sent: string[] = [];
 	readyState = ControlledWebSocket.CONNECTING;
 	acknowledgeClose = true;
-	constructor(_url: string) {
+	constructor(url: string) {
 		super();
+		this.url = url;
 		ControlledWebSocket.instances.push(this);
 	}
-	send(_data: string) {}
+	send(data: string) {
+		this.sent.push(data);
+	}
 	close() {
 		this.readyState = ControlledWebSocket.CLOSING;
 
@@ -26,6 +32,11 @@ class ControlledWebSocket extends EventTarget {
 	open() {
 		this.readyState = ControlledWebSocket.OPEN;
 		this.dispatchEvent(new Event("open"));
+	}
+	receive(payload: ScribeServerMessage) {
+		this.dispatchEvent(
+			new MessageEvent("message", { data: JSON.stringify(payload) }),
+		);
 	}
 	finishClose() {
 		this.readyState = ControlledWebSocket.CLOSED;
@@ -167,5 +178,473 @@ describe("native Scribe recording lifetime", () => {
 			acquired.resolve(media.stream);
 		});
 		expect(media.stop).toHaveBeenCalledTimes(1);
+	});
+
+	it("connects to scribe_v3_live with turn prediction, multilingual mode, diarization, and live update_keyterms", async () => {
+		vi.stubGlobal("navigator", {
+			mediaDevices: { getUserMedia: async () => microphone().stream },
+		});
+
+		const onCommit = vi.fn();
+		const onCommitMetadata = vi.fn();
+		const onSpeakersUpdate = vi.fn();
+		const getScribeToken = vi.fn(async () => ({ token: "test-token" }));
+
+		const { result, rerender, unmount } = renderHook(
+			({ keyterms }: { keyterms: string[] }) =>
+				useLiveRealtimeConnection({
+					sessionId: testId("sessions", "v3-session"),
+					deviceId: "mic",
+					onCommit,
+					onCommitMetadata,
+					onSpeakersUpdate,
+					connectConfig: {
+						keyterms,
+						keytermLibrary: ["Convex", "TanStack"],
+					},
+					getScribeToken,
+				}),
+			{ initialProps: { keyterms: ["ElevenLabs"] } },
+		);
+
+		let connecting!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			connecting = result.current.connect();
+		});
+		await act(async () => {});
+		const socket = ControlledWebSocket.instances.at(-1);
+
+		if (!socket) throw new Error("Expected WebSocket");
+
+		const parsed = new URL(socket.url);
+		expect(parsed.searchParams.get("model_id")).toBe("scribe_v3_live");
+		expect(parsed.searchParams.get("commit_strategy")).toBe("turn_prediction");
+		expect(parsed.searchParams.get("language_code")).toBeNull();
+		expect(parsed.searchParams.getAll("secondary_languages")).toEqual([]);
+		expect(parsed.searchParams.get("multilang_mode")).toBe("true");
+		expect(parsed.searchParams.get("diarize")).toBe("true");
+		expect(parsed.searchParams.get("infer_speaker_names")).toBe("true");
+		expect(parsed.searchParams.getAll("keyterms")).toEqual(["ElevenLabs"]);
+
+		await act(async () => {
+			socket.open();
+			await connecting;
+		});
+
+		// Live update_keyterms when glossary changes mid-broadcast.
+		rerender({ keyterms: ["ElevenLabs", "Scribe"] });
+		expect(
+			socket.sent.some((frame) => {
+				const data = JSON.parse(frame);
+
+				return (
+					data.message_type === "update_keyterms" &&
+					Array.isArray(data.keyterms) &&
+					data.keyterms.length === 2
+				);
+			}),
+		).toBe(true);
+
+		// Partial with turn_probability and draft speaker label.
+		act(() => {
+			socket.receive({
+				message_type: "partial_transcript",
+				text: "Hi I'm Dana",
+				turn_probability: 0.25,
+				words: [{ text: "Hi", type: "word", speaker_id: "speaker_1" }],
+			});
+		});
+		expect(result.current.partialSpeakerLabel).toBe("Speaker 2");
+		expect(result.current.turnProbability).toBe(0.25);
+
+		// Committed transcript waits for diarized_transcript before emitting with speakerId.
+		act(() => {
+			socket.receive({
+				message_type: "committed_transcript",
+				segment_index: 0,
+				text: "Hi, I'm Dana Kim.",
+			});
+			socket.receive({
+				message_type: "committed_transcript_with_timestamps",
+				text: "Hi, I'm Dana Kim.",
+				language_code: "eng",
+				words: [],
+			});
+		});
+
+		expect(onCommit).not.toHaveBeenCalled();
+
+		act(() => {
+			socket.receive({
+				message_type: "diarized_transcript",
+				segment_index: 0,
+				text: "Hi, I'm Dana Kim.",
+				words: [{ text: "Hi,", type: "word", speaker_id: "speaker_1" }],
+			});
+			socket.receive({
+				message_type: "speakers_merged",
+				from_speaker_id: "speaker_1",
+				to_speaker_id: "speaker_0",
+			});
+			socket.receive({
+				message_type: "speaker_names",
+				speaker_names: { speaker_0: "Dana Kim" },
+			});
+		});
+
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				sourceText: "Hi, I'm Dana Kim.",
+				sourceLanguage: "en",
+				speakerId: "speaker_1",
+			}),
+		);
+		expect(onCommitMetadata).not.toHaveBeenCalled();
+		expect(onSpeakersUpdate).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				aliases: { speaker_1: "speaker_0" },
+				names: { speaker_0: "Dana Kim" },
+			}),
+		);
+
+		unmount();
+	});
+
+	it("splits a multi-speaker diarized commit into one commit per speaker turn and remaps entities", async () => {
+		vi.stubGlobal("navigator", {
+			mediaDevices: { getUserMedia: async () => microphone().stream },
+		});
+
+		const onCommit = vi.fn();
+		const onCommitMetadata = vi.fn();
+		const getScribeToken = vi.fn(async () => ({ token: "test-token" }));
+
+		const { result, unmount } = renderHook(() =>
+			useLiveRealtimeConnection({
+				sessionId: testId("sessions", "multi-speaker-session"),
+				deviceId: "mic",
+				onCommit,
+				onCommitMetadata,
+				connectConfig: {
+					speechConfig: {
+						entityDetection: "pii",
+					},
+				},
+				getScribeToken,
+			}),
+		);
+
+		let connecting!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			connecting = result.current.connect();
+		});
+		await act(async () => {});
+		const socket = ControlledWebSocket.instances.at(-1);
+
+		if (!socket) throw new Error("Expected WebSocket");
+
+		await act(async () => {
+			socket.open();
+			await connecting;
+		});
+
+		const rawText = "I'm Dana Kim. Reach me at dana@example.com.";
+
+		act(() => {
+			socket.receive({
+				message_type: "committed_transcript",
+				segment_index: 0,
+				text: rawText,
+			});
+			socket.receive({
+				message_type: "committed_transcript_with_timestamps",
+				text: rawText,
+				language_code: "eng",
+				words: [],
+			});
+			socket.receive({
+				message_type: "diarized_transcript",
+				segment_index: 0,
+				text: rawText,
+				words: [
+					{ text: "I'm", type: "word", speaker_id: "speaker_0" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_0" },
+					{ text: "Dana", type: "word", speaker_id: "speaker_0" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_0" },
+					{ text: "Kim.", type: "word", speaker_id: "speaker_0" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_0" },
+					{ text: "Reach", type: "word", speaker_id: "speaker_1" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_1" },
+					{ text: "me", type: "word", speaker_id: "speaker_1" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_1" },
+					{ text: "at", type: "word", speaker_id: "speaker_1" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_1" },
+					{ text: "dana@example.com.", type: "word", speaker_id: "speaker_1" },
+				],
+			});
+		});
+
+		expect(onCommit).toHaveBeenCalledTimes(2);
+		const firstCommit = onCommit.mock.calls[0]?.[0];
+		const secondCommit = onCommit.mock.calls[1]?.[0];
+
+		expect(firstCommit).toMatchObject({
+			sourceText: "I'm Dana Kim.",
+			sourceLanguage: "en",
+			speakerId: "speaker_0",
+		});
+		expect(secondCommit).toMatchObject({
+			sourceText: "Reach me at dana@example.com.",
+			sourceLanguage: "en",
+			speakerId: "speaker_1",
+		});
+		expect(firstCommit?.commitId).not.toBe(secondCommit?.commitId);
+
+		// Late committed_transcript_entities routes each entity to its split turn with rebased spans.
+		act(() => {
+			socket.receive({
+				message_type: "committed_transcript_entities",
+				text: rawText,
+				entities: [
+					{
+						text: "Dana Kim",
+						entity_type: "name",
+						start_char: 4,
+						end_char: 12,
+					},
+					{
+						text: "dana@example.com",
+						entity_type: "email_address",
+						start_char: 26,
+						end_char: 42,
+					},
+				],
+			});
+		});
+
+		expect(onCommitMetadata).toHaveBeenCalledTimes(2);
+		expect(onCommitMetadata).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({
+				commitId: firstCommit?.commitId,
+				entities: [
+					{
+						text: "Dana Kim",
+						entityType: "name",
+						startChar: 4,
+						endChar: 12,
+					},
+				],
+			}),
+		);
+		expect(onCommitMetadata).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({
+				commitId: secondCommit?.commitId,
+				entities: [
+					{
+						text: "dana@example.com",
+						entityType: "email_address",
+						startChar: 12,
+						endChar: 28,
+					},
+				],
+			}),
+		);
+
+		unmount();
+	});
+
+	it("flushes pending diarized commits on disconnect and after timeout with late metadata fallback", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("navigator", {
+			mediaDevices: { getUserMedia: async () => microphone().stream },
+		});
+
+		const onCommit = vi.fn();
+		const onCommitMetadata = vi.fn();
+		const getScribeToken = vi.fn(async () => ({ token: "test-token" }));
+
+		const { result, unmount } = renderHook(() =>
+			useLiveRealtimeConnection({
+				sessionId: testId("sessions", "fallback-session"),
+				deviceId: "mic",
+				onCommit,
+				onCommitMetadata,
+				getScribeToken,
+			}),
+		);
+
+		let connecting!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			connecting = result.current.connect();
+		});
+		await act(async () => {});
+		const socket = ControlledWebSocket.instances.at(-1);
+
+		if (!socket) throw new Error("Expected WebSocket");
+
+		await act(async () => {
+			socket.open();
+			await connecting;
+		});
+
+		// Segment 0 never receives diarized_transcript within timeout; flushes at 1500ms.
+		act(() => {
+			socket.receive({
+				message_type: "committed_transcript",
+				segment_index: 0,
+				text: "First line without diarization yet.",
+			});
+			socket.receive({
+				message_type: "committed_transcript_with_timestamps",
+				text: "First line without diarization yet.",
+				language_code: "eng",
+				words: [],
+			});
+		});
+		expect(onCommit).not.toHaveBeenCalled();
+
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1_500);
+		});
+
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				sourceText: "First line without diarization yet.",
+			}),
+		);
+		const timedOutCommitId = onCommit.mock.calls[0]?.[0]?.commitId;
+
+		// Late diarized_transcript still patches speakerId on the fallback commit.
+		act(() => {
+			socket.receive({
+				message_type: "diarized_transcript",
+				segment_index: 0,
+				text: "First line without diarization yet.",
+				words: [{ text: "First", type: "word", speaker_id: "speaker_0" }],
+			});
+		});
+
+		expect(onCommitMetadata).toHaveBeenCalledWith(
+			expect.objectContaining({
+				commitId: timedOutCommitId,
+				speakerId: "speaker_0",
+			}),
+		);
+
+		// Segment 1 pending when socket closes flushes immediately on disconnect.
+		act(() => {
+			socket.receive({
+				message_type: "committed_transcript",
+				segment_index: 1,
+				text: "Closing line.",
+			});
+			socket.receive({
+				message_type: "committed_transcript_with_timestamps",
+				text: "Closing line.",
+				language_code: "eng",
+				words: [],
+			});
+		});
+		expect(onCommit).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			await result.current.disconnect();
+		});
+
+		expect(onCommit).toHaveBeenCalledTimes(2);
+		expect(onCommit.mock.calls[1]?.[0]).toMatchObject({
+			sourceText: "Closing line.",
+		});
+
+		unmount();
+	});
+
+	it("waits for redacted_transcript before emitting commits when entity redaction is active", async () => {
+		vi.stubGlobal("navigator", {
+			mediaDevices: { getUserMedia: async () => microphone().stream },
+		});
+
+		const onCommit = vi.fn();
+		const getScribeToken = vi.fn(async () => ({ token: "test-token" }));
+
+		const { result, unmount } = renderHook(() =>
+			useLiveRealtimeConnection({
+				sessionId: testId("sessions", "redact-session"),
+				deviceId: "mic",
+				onCommit,
+				connectConfig: {
+					speechConfig: {
+						entityRedaction: "pii",
+						entityRedactionMode: "enumerated_entity_type",
+					},
+				},
+				getScribeToken,
+			}),
+		);
+
+		let connecting!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			connecting = result.current.connect();
+		});
+		await act(async () => {});
+		const socket = ControlledWebSocket.instances.at(-1);
+
+		if (!socket) throw new Error("Expected WebSocket");
+
+		await act(async () => {
+			socket.open();
+			await connecting;
+		});
+
+		act(() => {
+			socket.receive({
+				message_type: "committed_transcript",
+				segment_index: 0,
+				text: "My email is dana@example.com.",
+			});
+			socket.receive({
+				message_type: "committed_transcript_with_timestamps",
+				text: "My email is dana@example.com.",
+				language_code: "eng",
+				words: [],
+			});
+			// Diarized words contain unredacted text and must never trigger emission before redaction.
+			socket.receive({
+				message_type: "diarized_transcript",
+				segment_index: 0,
+				text: "My email is dana@example.com.",
+				words: [
+					{ text: "My", type: "word", speaker_id: "speaker_0" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_0" },
+					{ text: "email", type: "word", speaker_id: "speaker_0" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_0" },
+					{ text: "is", type: "word", speaker_id: "speaker_1" },
+					{ text: " ", type: "spacing", speaker_id: "speaker_1" },
+					{ text: "dana@example.com.", type: "word", speaker_id: "speaker_1" },
+				],
+			});
+		});
+
+		// Unredacted text is never emitted.
+		expect(onCommit).not.toHaveBeenCalled();
+
+		act(() => {
+			socket.receive({
+				message_type: "redacted_transcript",
+				text: "My email is dana@example.com.",
+				redacted_text: "My email is [EMAIL_ADDRESS_1].",
+			});
+		});
+
+		expect(onCommit).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				sourceText: "My email is [EMAIL_ADDRESS_1].",
+				speakerId: "speaker_0",
+			}),
+		);
+
+		unmount();
 	});
 });

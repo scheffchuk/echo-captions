@@ -2,7 +2,6 @@ import { ConvexError } from "convex/values";
 import {
 	fromScribeCode,
 	isValidLanguageCode,
-	MAX_SPOKEN_LANGUAGES,
 	normalizeLanguageCode,
 } from "../../shared/languages";
 
@@ -21,16 +20,6 @@ export function normalizeLanguageList(codes: string[]): string[] {
 	return result;
 }
 
-export function computeAudienceLanguages(
-	spokenLanguages: string[],
-	audienceLanguagesExtra: string[] | undefined,
-): string[] {
-	return normalizeLanguageList([
-		...spokenLanguages,
-		...(audienceLanguagesExtra ?? []),
-	]);
-}
-
 export function computeTranslationTargets(
 	audienceLanguages: string[],
 	sourceLanguage: string,
@@ -42,37 +31,24 @@ export function computeTranslationTargets(
 
 export function resolveSourceLanguage(
 	detected: string | undefined,
-	spokenLanguages: string[] | undefined,
+	fallbackLanguage?: string,
 ): string {
-	const spoken = normalizeLanguageList(spokenLanguages ?? []);
-	const fallback = spoken[0] ?? "en";
+	const fallback = fallbackLanguage
+		? normalizeLanguageCode(fallbackLanguage)
+		: "en";
 
 	if (!detected?.trim()) return fallback;
 
-	const normalized =
-		fromScribeCode(detected) ?? normalizeLanguageCode(detected);
-
-	if (spoken.length === 0) return normalized;
-
-	if (spoken.includes(normalized)) return normalized;
-
-	return fallback;
+	return fromScribeCode(detected) ?? normalizeLanguageCode(detected);
 }
 
-export function validateSpokenLanguages(spokenLanguages: string[]) {
-	const normalized = normalizeLanguageList(spokenLanguages);
+export function validateAudienceLanguages(audienceLanguages: string[]) {
+	const normalized = normalizeLanguageList(audienceLanguages);
 
 	if (normalized.length < 1) {
 		throw new ConvexError({
 			code: "invalid_language",
-			message: "Add at least one spoken language",
-		});
-	}
-
-	if (normalized.length > MAX_SPOKEN_LANGUAGES) {
-		throw new ConvexError({
-			code: "invalid_language",
-			message: `At most ${MAX_SPOKEN_LANGUAGES} spoken languages`,
+			message: "Add at least one caption language",
 		});
 	}
 
@@ -86,31 +62,4 @@ export function validateSpokenLanguages(spokenLanguages: string[]) {
 	}
 
 	return normalized;
-}
-
-export function validateAudienceLanguagesExtra(
-	spokenLanguages: string[],
-	extra: string[] | undefined,
-) {
-	const normalizedExtra = normalizeLanguageList(extra ?? []);
-
-	for (const code of normalizedExtra) {
-		if (!isValidLanguageCode(code)) {
-			throw new ConvexError({
-				code: "invalid_language",
-				message: `Unsupported language code: ${code}`,
-			});
-		}
-	}
-
-	const audience = computeAudienceLanguages(spokenLanguages, normalizedExtra);
-
-	if (audience.length < 1) {
-		throw new ConvexError({
-			code: "invalid_language",
-			message: "Add at least one audience language",
-		});
-	}
-
-	return normalizedExtra;
 }

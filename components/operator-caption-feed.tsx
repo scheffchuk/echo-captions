@@ -24,23 +24,37 @@ export function OperatorCaptionFeed({
 
 				if (!commit) return null;
 				const retrying = operator.isRetrying(commitId);
+				const showRetry = retrying || commit.status === "failed";
+				const entities = commit.entities ?? [];
 
-				if (!retrying && commit.status !== "failed") return null;
+				if (!showRetry && entities.length === 0) return null;
 
 				return (
-					<Button
-						type="button"
-						tone="ghost"
-						size="sm"
-						className="mt-1"
-						disabled={retrying}
-						aria-label="Retry caption"
-						onClick={() => {
-							void operator.retry(commitId);
-						}}
-					>
-						{retrying ? "Retrying…" : "Retry"}
-					</Button>
+					<div className="mt-1 flex flex-wrap items-center gap-1.5">
+						{entities.map((entity) => (
+							<span
+								key={`${entity.entityType}-${entity.startChar}-${entity.endChar}`}
+								data-caption-entity={entity.entityType}
+								className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+							>
+								{entity.entityType}: {entity.text}
+							</span>
+						))}
+						{showRetry ? (
+							<Button
+								type="button"
+								tone="ghost"
+								size="sm"
+								disabled={retrying}
+								aria-label="Retry caption"
+								onClick={() => {
+									void operator.retry(commitId);
+								}}
+							>
+								{retrying ? "Retrying…" : "Retry"}
+							</Button>
+						) : null}
+					</div>
 				);
 			}}
 		/>

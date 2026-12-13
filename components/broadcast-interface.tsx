@@ -14,6 +14,7 @@ import {
 	BroadcastCollapsedTab,
 	BroadcastControlPanel,
 } from "@/components/broadcast-panel";
+import { BroadcastSpeechSettingsDialog } from "@/components/broadcast-speech-settings";
 import {
 	BroadcastStatusLcd,
 	BroadcastStatusPip,
@@ -79,6 +80,19 @@ import {
 import { getCachedSessionId } from "@/lib/session-id-cache";
 import { cn } from "@/lib/utils";
 import { getViewerUrl } from "@/lib/viewer-url";
+import {
+	buildSessionKeytermLibrary,
+	parseAndValidateKeytermLibrary,
+	partitionGlossaryKeyterms,
+} from "@/shared/keyterms";
+import type {
+	BroadcastSpeakerState,
+	BroadcastSpeakersMap,
+} from "@/shared/speakers";
+import {
+	formatSpeechConfigSummary,
+	resolveSessionSpeechConfig,
+} from "@/shared/speechConfig";
 import type { TranslationMapping } from "@/shared/translationMappings";
 
 const EMPTY_LANGUAGES: string[] = [];
@@ -101,7 +115,6 @@ export function BroadcastWorkspaceView({
 	description,
 	onTitleChange,
 	onDescriptionChange,
-	spokenLanguages,
 	audienceLanguages,
 	isLive,
 	isConnected,
@@ -115,12 +128,18 @@ export function BroadcastWorkspaceView({
 	languagePair,
 	onLanguageChange,
 	feedItems,
+	speakersByBroadcast,
 	partialText,
+	partialSpeakerLabel,
 	operatorCaptions,
 	glossaryCount,
 	glossaryOpen,
 	onGlossaryOpenChange,
 	glossaryDialog,
+	speechSummary,
+	speechSettingsOpen = false,
+	onSpeechSettingsOpenChange,
+	speechSettingsDialog,
 	lostBroadcastNotice,
 	rejectedCapturesNotice,
 	stoppingBroadcastNotice,
@@ -137,7 +156,6 @@ export function BroadcastWorkspaceView({
 	description?: string;
 	onTitleChange: (nextTitle: string) => void;
 	onDescriptionChange: (nextDescription: string) => void;
-	spokenLanguages: string[];
 	audienceLanguages: string[];
 	isLive: boolean;
 	isConnected: boolean;
@@ -151,12 +169,18 @@ export function BroadcastWorkspaceView({
 	languagePair: LanguagePair;
 	onLanguageChange: (pair: LanguagePair) => void;
 	feedItems: CaptionFeedItem[];
+	speakersByBroadcast?: Record<string, BroadcastSpeakerState>;
 	partialText?: string;
+	partialSpeakerLabel?: string;
 	operatorCaptions: ReturnType<typeof useSessionOperatorCommits>;
 	glossaryCount: number;
 	glossaryOpen: boolean;
 	onGlossaryOpenChange: (open: boolean) => void;
 	glossaryDialog?: ReactNode;
+	speechSummary?: string;
+	speechSettingsOpen?: boolean;
+	onSpeechSettingsOpenChange?: (open: boolean) => void;
+	speechSettingsDialog?: ReactNode;
 	lostBroadcastNotice?: ReactNode;
 	rejectedCapturesNotice?: ReactNode;
 	stoppingBroadcastNotice?: ReactNode;
@@ -214,7 +238,7 @@ export function BroadcastWorkspaceView({
 
 	const elapsedLabel = formatElapsedSeconds(elapsedSeconds);
 
-	const languageRoute = formatLanguageRoute(spokenLanguages, audienceLanguages);
+	const languageRoute = formatLanguageRoute(audienceLanguages);
 
 	const togglePanel = () => {
 		setPanelOpen((current) => {
@@ -229,6 +253,7 @@ export function BroadcastWorkspaceView({
 		stopConfirmOpen ||
 		abandonConfirmOpen ||
 		glossaryOpen ||
+		speechSettingsOpen ||
 		qrOpen ||
 		hasOpenOverlayInDom();
 
@@ -242,30 +267,21 @@ export function BroadcastWorkspaceView({
 		description: "Toggle control panel",
 	});
 
-	const defaultSourceLanguage = spokenLanguages[0] ?? "en";
+	const defaultLanguage = audienceLanguages[0] ?? "en";
 
 	const isDual = languagePair.length === 2 && audienceLanguages.length >= 2;
 
 	const [lang1, lang2] = isDual
 		? languagePair
-		: [
-				languagePair[0] ?? audienceLanguages[0] ?? defaultSourceLanguage,
-				languagePair[0] ?? audienceLanguages[0] ?? defaultSourceLanguage,
-			];
+		: [languagePair[0] ?? defaultLanguage, languagePair[0] ?? defaultLanguage];
 
-	const showPartialInColumn = (code: string) =>
-		!isDual || code === defaultSourceLanguage;
-
-	const roleHintFor = (code: string) =>
-		code === defaultSourceLanguage ? "heard" : "as readers see it";
+	const showPartialInColumn = (code: string) => !isDual || code === lang1;
 
 	const captionEmptyMessage = isConnected ? "Listening…" : "No captions yet";
 
 	const micLocked = voiceState === "recording" || voiceState === "connecting";
 
 	const mobilePreviewLanguage = isDual ? lang2 : lang1;
-
-	const mobileShowHeardPrefix = mobilePreviewLanguage !== defaultSourceLanguage;
 
 	const notices =
 		lostBroadcastNotice || rejectedCapturesNotice || stoppingBroadcastNotice ? (
@@ -278,17 +294,15 @@ export function BroadcastWorkspaceView({
 
 	const desktopCaptions = isDual ? (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden md:flex-row">
-			<CaptionColumnShell
-				className="min-h-0 flex-1"
-				languageCode={lang1}
-				roleHint={roleHintFor(lang1)}
-			>
+			<CaptionColumnShell className="min-h-0 flex-1" languageCode={lang1}>
 				<OperatorCaptionFeed
 					operator={operatorCaptions}
 					className="p-4"
 					items={feedItems}
+					speakersByBroadcast={speakersByBroadcast}
 					languageCode={lang1}
 					partialText={partialText}
+					partialSpeakerLabel={partialSpeakerLabel}
 					showPartial={showPartialInColumn(lang1)}
 					emptyMessage={captionEmptyMessage}
 					animateEntries
@@ -296,16 +310,14 @@ export function BroadcastWorkspaceView({
 					fadeOlder
 				/>
 			</CaptionColumnShell>
-			<CaptionColumnShell
-				className="min-h-0 flex-1"
-				languageCode={lang2}
-				roleHint={roleHintFor(lang2)}
-			>
+			<CaptionColumnShell className="min-h-0 flex-1" languageCode={lang2}>
 				<CaptionFeed
 					className="p-4"
 					items={feedItems}
+					speakersByBroadcast={speakersByBroadcast}
 					languageCode={lang2}
 					partialText={partialText}
+					partialSpeakerLabel={partialSpeakerLabel}
 					showPartial={showPartialInColumn(lang2)}
 					emptyMessage={captionEmptyMessage}
 					animateEntries
@@ -315,17 +327,15 @@ export function BroadcastWorkspaceView({
 			</CaptionColumnShell>
 		</div>
 	) : (
-		<CaptionColumnShell
-			className="min-h-0 flex-1"
-			languageCode={lang1}
-			roleHint={roleHintFor(lang1)}
-		>
+		<CaptionColumnShell className="min-h-0 flex-1" languageCode={lang1}>
 			<OperatorCaptionFeed
 				operator={operatorCaptions}
 				className="p-4"
 				items={feedItems}
+				speakersByBroadcast={speakersByBroadcast}
 				languageCode={lang1}
 				partialText={partialText}
+				partialSpeakerLabel={partialSpeakerLabel}
 				showPartial
 				emptyMessage={captionEmptyMessage}
 				animateEntries
@@ -367,6 +377,12 @@ export function BroadcastWorkspaceView({
 							onRecordPress={onRecordPress}
 							glossaryCount={glossaryCount}
 							onOpenGlossary={() => onGlossaryOpenChange(true)}
+							speechSummary={speechSummary}
+							onOpenSpeechSettings={
+								onSpeechSettingsOpenChange
+									? () => onSpeechSettingsOpenChange(true)
+									: undefined
+							}
 							languagePair={languagePair}
 							audienceLanguages={audienceLanguages}
 							onLanguageChange={onLanguageChange}
@@ -427,6 +443,15 @@ export function BroadcastWorkspaceView({
 							{panelOpen ? (
 								<>
 									{!isConnected ? <SoundToggle size="icon-sm" /> : null}
+									{onSpeechSettingsOpenChange ? (
+										<button
+											type="button"
+											onClick={() => onSpeechSettingsOpenChange(true)}
+											className="rounded-md px-2 py-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+										>
+											speech
+										</button>
+									) : null}
 									<button
 										type="button"
 										onClick={() => onGlossaryOpenChange(true)}
@@ -493,10 +518,12 @@ export function BroadcastWorkspaceView({
 								operator={operatorCaptions}
 								className="p-3.5"
 								items={feedItems}
+								speakersByBroadcast={speakersByBroadcast}
 								languageCode={mobilePreviewLanguage}
 								partialText={partialText}
+								partialSpeakerLabel={partialSpeakerLabel}
 								showPartial={Boolean(partialText)}
-								partialPrefix={mobileShowHeardPrefix ? "heard: " : undefined}
+								partialPrefix="heard: "
 								emptyMessage={captionEmptyMessage}
 								animateEntries
 								bottomAnchored
@@ -566,6 +593,7 @@ export function BroadcastWorkspaceView({
 				</Dialog>
 
 				{glossaryDialog}
+				{speechSettingsDialog}
 
 				<AlertDialog
 					open={stopConfirmOpen}
@@ -641,6 +669,17 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 	const [localTitle, setLocalTitle] = useState<string | null>(null);
 	const [localDescription, setLocalDescription] = useState<string | null>(null);
 	const [glossaryOpen, setGlossaryOpen] = useState(false);
+	const [speechSettingsOpen, setSpeechSettingsOpen] = useState(false);
+
+	const persistedSpeakers = useQuery(
+		api.broadcasts.listSpeakersBySession,
+		querySessionId ? { sessionId: querySessionId } : "skip",
+	);
+
+	const keytermLibraryDoc = useQuery(
+		api.sessions.getKeytermLibrary,
+		querySessionId ? { sessionId: querySessionId } : "skip",
+	);
 
 	const [stopConfirmBroadcastId, setStopConfirmBroadcastId] =
 		useState<Id<"broadcasts"> | null>(null);
@@ -678,8 +717,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 	]);
 
 	const audienceLanguages = session?.audienceLanguages ?? EMPTY_LANGUAGES;
-	const spokenLanguages = session?.spokenLanguages ?? EMPTY_LANGUAGES;
-	const defaultSourceLanguage = spokenLanguages[0] ?? "en";
+	const defaultLanguage = audienceLanguages[0] ?? "en";
 	const broadcastStatus = session?.activeBroadcast?.status;
 	const broadcastStartedAt = session?.activeBroadcast?.startedAt ?? null;
 
@@ -702,10 +740,45 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const operatorCommits = operatorCaptions.commits;
 
+	const resolvedSpeechConfig = useMemo(
+		() => resolveSessionSpeechConfig(session?.speechConfig),
+		[session?.speechConfig],
+	);
+
+	const { keyterms, overflowForLibrary } = useMemo(
+		() => partitionGlossaryKeyterms(session?.translationMappings),
+		[session?.translationMappings],
+	);
+
+	const keytermLibrary = useMemo(() => {
+		const parsed = parseAndValidateKeytermLibrary(
+			keytermLibraryDoc?.termsText ?? "",
+		);
+
+		return buildSessionKeytermLibrary(
+			parsed.ok ? parsed.terms : [],
+			overflowForLibrary,
+		);
+	}, [keytermLibraryDoc?.termsText, overflowForLibrary]);
+
+	const latestSourceText = operatorCommits.at(-1)?.sourceText;
+
+	const connectConfig = useMemo(
+		() => ({
+			speechConfig: resolvedSpeechConfig,
+			keyterms,
+			keytermLibrary,
+			previousText: latestSourceText,
+		}),
+		[resolvedSpeechConfig, keyterms, keytermLibrary, latestSourceText],
+	);
+
 	const {
 		isConnected,
 		voiceState,
 		partialText,
+		partialSpeakerLabel,
+		liveSpeakerState,
 		run,
 		pendingCommand,
 		activeBroadcastId,
@@ -716,8 +789,36 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		sessionId: session?._id,
 		deviceId,
 		recoverableBroadcastId: lostBroadcastId,
+		connectConfig,
 		onError: toast.error,
+		onWarning: toast.info,
 	});
+
+	const speakersByBroadcast = useMemo(() => {
+		const merged: BroadcastSpeakersMap = {
+			...persistedSpeakers,
+		};
+
+		if (
+			activeBroadcastId &&
+			(Object.keys(liveSpeakerState.aliases).length > 0 ||
+				Object.keys(liveSpeakerState.names).length > 0)
+		) {
+			const existing = merged[activeBroadcastId];
+			merged[activeBroadcastId] = {
+				aliases: {
+					...existing?.aliases,
+					...liveSpeakerState.aliases,
+				},
+				names: {
+					...existing?.names,
+					...liveSpeakerState.names,
+				},
+			};
+		}
+
+		return merged;
+	}, [persistedSpeakers, activeBroadcastId, liveSpeakerState]);
 
 	const abandoningBroadcast = pendingCommand === "abandon";
 
@@ -822,9 +923,7 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 		}
 	};
 
-	const resolvedLanguagePair: LanguagePair = languagePair ?? [
-		audienceLanguages[0] ?? defaultSourceLanguage,
-	];
+	const resolvedLanguagePair: LanguagePair = languagePair ?? [defaultLanguage];
 
 	const lostBroadcastNotice = hasLostBroadcast ? (
 		<Alert
@@ -898,6 +997,8 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 
 	const translationMappings: TranslationMapping[] = session.translationMappings;
 
+	const speechSummary = formatSpeechConfigSummary(resolvedSpeechConfig);
+
 	return (
 		<BroadcastWorkspaceView
 			slug={slug}
@@ -905,7 +1006,6 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 			description={description}
 			onTitleChange={persistTitle}
 			onDescriptionChange={persistDescription}
-			spokenLanguages={spokenLanguages}
 			audienceLanguages={audienceLanguages}
 			isLive={session.isLive}
 			isConnected={isConnected}
@@ -919,7 +1019,9 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 			languagePair={resolvedLanguagePair}
 			onLanguageChange={changeLanguagePair}
 			feedItems={feedItems}
+			speakersByBroadcast={speakersByBroadcast}
 			partialText={partialText}
+			partialSpeakerLabel={partialSpeakerLabel}
 			operatorCaptions={operatorCaptions}
 			glossaryCount={translationMappings.length}
 			glossaryOpen={glossaryOpen}
@@ -933,6 +1035,19 @@ export function BroadcastInterface({ slug }: { slug: string }) {
 					trigger="none"
 					open={glossaryOpen}
 					onOpenChange={setGlossaryOpen}
+				/>
+			}
+			speechSummary={speechSummary}
+			speechSettingsOpen={speechSettingsOpen}
+			onSpeechSettingsOpenChange={setSpeechSettingsOpen}
+			speechSettingsDialog={
+				<BroadcastSpeechSettingsDialog
+					sessionId={session._id}
+					initialConfig={session.speechConfig}
+					glossaryKeytermCount={keyterms.length}
+					isLive={isConnected || session.isLive}
+					open={speechSettingsOpen}
+					onOpenChange={setSpeechSettingsOpen}
 				/>
 			}
 			lostBroadcastNotice={lostBroadcastNotice}

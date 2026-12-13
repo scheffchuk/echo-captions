@@ -34,6 +34,7 @@ import {
 	setStoredTextSize,
 	type ViewerTextSizeStep,
 } from "@/lib/viewer-preferences";
+import type { BroadcastSpeakerState } from "@/shared/speakers";
 
 export type PublicSessionView = NonNullable<
 	FunctionReturnType<typeof api.sessions.getBySlug>
@@ -83,6 +84,7 @@ function findOtherLanguage(
 export function ViewerInterfaceView({
 	session,
 	feedItems,
+	speakersByBroadcast,
 	feedStatus,
 	languagePair,
 	onLanguagePairChange,
@@ -90,6 +92,7 @@ export function ViewerInterfaceView({
 }: {
 	session: PublicSessionView | null | undefined;
 	feedItems: CaptionFeedItem[];
+	speakersByBroadcast?: Record<string, BroadcastSpeakerState>;
 	feedStatus: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
 	languagePair: LanguagePair | null;
 	onLanguagePairChange: (pair: LanguagePair) => void;
@@ -234,6 +237,7 @@ export function ViewerInterfaceView({
 					)}
 					jumpButtonClassName={isDual ? "bottom-4" : "bottom-20"}
 					items={feedItems}
+					speakersByBroadcast={speakersByBroadcast}
 					languageCode={code}
 					textScale={textScale}
 					loadingMore={feedStatus === "LoadingMore"}
@@ -378,10 +382,16 @@ export function ViewerInterface({
 		initialSegments,
 	);
 
+	const speakersByBroadcast = useQuery(
+		api.broadcasts.listSpeakersBySession,
+		querySessionId ? { sessionId: querySessionId } : "skip",
+	);
+
 	return (
 		<ViewerInterfaceView
 			session={session}
 			feedItems={feedItems}
+			speakersByBroadcast={speakersByBroadcast}
 			feedStatus={status}
 			languagePair={languagePair}
 			onLanguagePairChange={changeLanguagePair}

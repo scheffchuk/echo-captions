@@ -1,4 +1,9 @@
 import { ConvexError, type Infer, v } from "convex/values";
+import { parseAndValidateKeytermLibrary } from "../shared/keyterms";
+import {
+	resolveSessionSpeechConfig,
+	type SessionSpeechConfig,
+} from "../shared/speechConfig";
 import {
 	canonicalTranslationMappingsEqual,
 	filterMappingsForAudience,
@@ -19,10 +24,8 @@ import {
 	readBroadcastProjection,
 } from "./lib/broadcasts";
 import {
-	computeAudienceLanguages,
 	normalizeLanguageList,
-	validateAudienceLanguagesExtra,
-	validateSpokenLanguages,
+	validateAudienceLanguages,
 } from "./lib/languages";
 import {
 	getAvailableOwnedSession,
@@ -33,6 +36,7 @@ import { canonicalizeTranslationMappings } from "./lib/translationMappings";
 import {
 	broadcastStatusValidator,
 	sessionDocValidator,
+	speechConfigValidator,
 	translationMappingValidator,
 } from "./schema";
 
@@ -41,13 +45,13 @@ const SESSION_DELETE_BATCH_SIZE = 100;
 const eventFields = v.object({
 	description: v.optional(v.string()),
 	eventDate: v.optional(v.number()),
-	spokenLanguages: v.array(v.string()),
-	audienceLanguagesExtra: v.optional(v.array(v.string())),
+	audienceLanguages: v.array(v.string()),
 	translationMappings: v.optional(v.array(translationMappingValidator)),
 });
 
 const sessionValidator = sessionDocValidator.extend({
 	translationMappings: v.array(translationMappingValidator),
+	keytermLibraryCount: v.number(),
 });
 
 const activeBroadcastValidator = v.union(
@@ -122,17 +126,7 @@ async function createSession(
 	args: { title: string } & EventFields,
 ) {
 	const ownerId = await requireCurrentOperatorId(ctx);
-	const spokenLanguages = validateSpokenLanguages(args.spokenLanguages);
-
-	const audienceLanguagesExtra = validateAudienceLanguagesExtra(
-		spokenLanguages,
-		args.audienceLanguagesExtra,
-	);
-
-	const audienceLanguages = computeAudienceLanguages(
-		spokenLanguages,
-		audienceLanguagesExtra,
-	);
+	const audienceLanguages = validateAudienceLanguages(args.audienceLanguages);
 
 	const mappings = canonicalizeTranslationMappings(
 		args.translationMappings ?? [],
@@ -145,8 +139,7 @@ async function createSession(
 	const {
 		title,
 		translationMappings: _mappings,
-		spokenLanguages: _spoken,
-		audienceLanguagesExtra: _extra,
+		audienceLanguages: _audience,
 		...rest
 	} = args;
 
@@ -156,7 +149,6 @@ async function createSession(
 		title: title.trim() || "Untitled",
 		slug,
 		ownerId,
-		spokenLanguages,
 		audienceLanguages,
 		lastCommitSequence: 0,
 		lastBroadcastSequence: 0,
@@ -208,25 +200,46 @@ async function readSessionTranslationMappings(
 	return mappingRevision.mappings;
 }
 
+async function readKeytermLibraryCount(
+	ctx: QueryCtx,
+	sessionId: Id<"sessions">,
+) {
+	const library = await ctx.db
+		.query("sessionKeytermLibraries")
+		.withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+		.unique();
+
+	return library?.termCount ?? 0;
+}
+
 function toSessionView(
 	session: Doc<"sessions">,
 	translationMappings: Doc<"translationMappingRevisions">["mappings"],
+	keytermLibraryCount: number,
 	broadcastProjection: ReturnType<typeof projectBroadcast>,
 ) {
 	return {
 		...session,
 		translationMappings,
+		keytermLibraryCount,
 		...broadcastProjection,
 	};
 }
 
 async function getSessionView(ctx: QueryCtx, session: Doc<"sessions">) {
-	const [translationMappings, broadcastProjection] = await Promise.all([
-		readSessionTranslationMappings(ctx, session),
-		readBroadcastProjection(ctx, session._id, "owner"),
-	]);
+	const [translationMappings, keytermLibraryCount, broadcastProjection] =
+		await Promise.all([
+			readSessionTranslationMappings(ctx, session),
+			readKeytermLibraryCount(ctx, session._id),
+			readBroadcastProjection(ctx, session._id, "owner"),
+		]);
 
-	return toSessionView(session, translationMappings, broadcastProjection);
+	return toSessionView(
+		session,
+		translationMappings,
+		keytermLibraryCount,
+		broadcastProjection,
+	);
 }
 
 async function patchDescription(
@@ -303,24 +316,12 @@ async function patchLanguages(
 	ctx: MutationCtx,
 	args: {
 		sessionId: Id<"sessions">;
-		spokenLanguages: string[];
-		audienceLanguagesExtra?: string[];
+		audienceLanguages: string[];
 	},
 ) {
 	const ownerId = await requireCurrentOperatorId(ctx);
 	const session = await getAvailableOwnedSession(ctx, args.sessionId, ownerId);
-
-	const spokenLanguages = validateSpokenLanguages(args.spokenLanguages);
-
-	const audienceLanguagesExtra = validateAudienceLanguagesExtra(
-		spokenLanguages,
-		args.audienceLanguagesExtra,
-	);
-
-	const audienceLanguages = computeAudienceLanguages(
-		spokenLanguages,
-		audienceLanguagesExtra,
-	);
+	const audienceLanguages = validateAudienceLanguages(args.audienceLanguages);
 
 	const currentRevision = await getCurrentMappingRevision(ctx, session);
 
@@ -345,7 +346,6 @@ async function patchLanguages(
 	}
 
 	await ctx.db.patch(args.sessionId, {
-		spokenLanguages,
 		audienceLanguages,
 		translationMappingRevisionId,
 	});
@@ -366,6 +366,84 @@ async function patchTitle(
 	});
 
 	return null;
+}
+
+async function patchSpeechConfig(
+	ctx: MutationCtx,
+	sessionId: Id<"sessions">,
+	speechConfig: SessionSpeechConfig,
+) {
+	const ownerId = await requireCurrentOperatorId(ctx);
+	await getAvailableOwnedSession(ctx, sessionId, ownerId);
+
+	const normalized = resolveSessionSpeechConfig(speechConfig);
+
+	await ctx.db.patch(sessionId, {
+		speechConfig: normalized,
+	});
+
+	return normalized;
+}
+
+async function readKeytermLibrary(ctx: QueryCtx, sessionId: Id<"sessions">) {
+	const ownerId = await requireCurrentOperatorId(ctx);
+	await getOwnedSession(ctx, sessionId, ownerId);
+
+	const library = await ctx.db
+		.query("sessionKeytermLibraries")
+		.withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+		.unique();
+
+	return {
+		termsText: library?.termsText ?? "",
+		termCount: library?.termCount ?? 0,
+	};
+}
+
+async function patchKeytermLibrary(
+	ctx: MutationCtx,
+	sessionId: Id<"sessions">,
+	termsText: string,
+) {
+	const ownerId = await requireCurrentOperatorId(ctx);
+	await getAvailableOwnedSession(ctx, sessionId, ownerId);
+
+	const parsed = parseAndValidateKeytermLibrary(termsText);
+
+	if (!parsed.ok) {
+		throw new ConvexError({
+			code: parsed.code,
+			message: parsed.message,
+		});
+	}
+
+	const existing = await ctx.db
+		.query("sessionKeytermLibraries")
+		.withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+		.unique();
+
+	if (parsed.terms.length === 0) {
+		if (existing) {
+			await ctx.db.delete(existing._id);
+		}
+
+		return { termCount: 0 };
+	}
+
+	if (existing) {
+		await ctx.db.patch(existing._id, {
+			termsText: parsed.normalizedText,
+			termCount: parsed.terms.length,
+		});
+	} else {
+		await ctx.db.insert("sessionKeytermLibraries", {
+			sessionId,
+			termsText: parsed.normalizedText,
+			termCount: parsed.terms.length,
+		});
+	}
+
+	return { termCount: parsed.terms.length };
 }
 
 async function removeSession(ctx: MutationCtx, sessionId: Id<"sessions">) {
@@ -421,7 +499,9 @@ type SessionChildTable =
 	| "segments"
 	| "acceptedCommitTargets"
 	| "acceptedCommits"
+	| "broadcastSpeakers"
 	| "broadcasts"
+	| "sessionKeytermLibraries"
 	| "translationMappingRevisions";
 
 async function deleteSessionChildPage(
@@ -472,6 +552,14 @@ async function deleteSessionBatch(ctx: MutationCtx, sessionId: Id<"sessions">) {
 	if (await deleteSessionChildPage(ctx, sessionId, acceptedCommits))
 		return null;
 
+	const broadcastSpeakers = await ctx.db
+		.query("broadcastSpeakers")
+		.withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+		.take(SESSION_DELETE_BATCH_SIZE + 1);
+
+	if (await deleteSessionChildPage(ctx, sessionId, broadcastSpeakers))
+		return null;
+
 	const broadcasts = await ctx.db
 		.query("broadcasts")
 		.withIndex("by_session_id_and_sequence", (q) =>
@@ -480,6 +568,14 @@ async function deleteSessionBatch(ctx: MutationCtx, sessionId: Id<"sessions">) {
 		.take(SESSION_DELETE_BATCH_SIZE + 1);
 
 	if (await deleteSessionChildPage(ctx, sessionId, broadcasts)) return null;
+
+	const keytermLibraries = await ctx.db
+		.query("sessionKeytermLibraries")
+		.withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+		.take(SESSION_DELETE_BATCH_SIZE + 1);
+
+	if (await deleteSessionChildPage(ctx, sessionId, keytermLibraries))
+		return null;
 
 	const mappingRevisions = await ctx.db
 		.query("translationMappingRevisions")
@@ -581,8 +677,7 @@ export const updateTranslationMappings = mutation({
 export const updateLanguages = mutation({
 	args: {
 		sessionId: v.id("sessions"),
-		spokenLanguages: v.array(v.string()),
-		audienceLanguagesExtra: v.optional(v.array(v.string())),
+		audienceLanguages: v.array(v.string()),
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => patchLanguages(ctx, args),
@@ -595,6 +690,39 @@ export const updateTitle = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => patchTitle(ctx, args.sessionId, args.title),
+});
+
+export const updateSpeechConfig = mutation({
+	args: {
+		sessionId: v.id("sessions"),
+		speechConfig: speechConfigValidator,
+	},
+	returns: speechConfigValidator,
+	handler: async (ctx, args) =>
+		patchSpeechConfig(ctx, args.sessionId, args.speechConfig),
+});
+
+export const getKeytermLibrary = query({
+	args: {
+		sessionId: v.id("sessions"),
+	},
+	returns: v.object({
+		termsText: v.string(),
+		termCount: v.number(),
+	}),
+	handler: async (ctx, args) => readKeytermLibrary(ctx, args.sessionId),
+});
+
+export const updateKeytermLibrary = mutation({
+	args: {
+		sessionId: v.id("sessions"),
+		termsText: v.string(),
+	},
+	returns: v.object({
+		termCount: v.number(),
+	}),
+	handler: async (ctx, args) =>
+		patchKeytermLibrary(ctx, args.sessionId, args.termsText),
 });
 
 export const deleteSession = mutation({
