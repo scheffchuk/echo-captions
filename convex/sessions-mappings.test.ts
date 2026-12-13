@@ -46,8 +46,7 @@ describe("versioned translation mappings", () => {
 
 		const created = await operator.mutation(api.sessions.create, {
 			title: "Mapping event",
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja"],
+			audienceLanguages: ["en", "ja"],
 			translationMappings: [
 				{
 					term: "  cafe\u0301 ",
@@ -102,8 +101,7 @@ describe("versioned translation mappings", () => {
 
 		const created = await operator.mutation(api.sessions.create, {
 			title: "Conflict event",
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja"],
+			audienceLanguages: ["en", "ja"],
 		});
 
 		const session = await operator.query(api.sessions.getMineBySlug, {
@@ -173,8 +171,7 @@ describe("versioned translation mappings", () => {
 
 		const created = await operator.mutation(api.sessions.create, {
 			title: "Language event",
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja"],
+			audienceLanguages: ["en", "ja"],
 			translationMappings: [
 				{ term: "Echo", targetLanguage: "ja", translation: "エコー" },
 			],
@@ -192,8 +189,7 @@ describe("versioned translation mappings", () => {
 
 		await operator.mutation(api.sessions.updateLanguages, {
 			sessionId: session._id,
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja", "de"],
+			audienceLanguages: ["en", "ja", "de"],
 		});
 
 		const withAddedLanguage = await operator.query(api.sessions.getMineBySlug, {
@@ -204,8 +200,7 @@ describe("versioned translation mappings", () => {
 
 		await operator.mutation(api.sessions.updateLanguages, {
 			sessionId: session._id,
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: [],
+			audienceLanguages: ["en"],
 		});
 
 		const withRemovedLanguage = await operator.query(
@@ -225,8 +220,7 @@ describe("versioned translation mappings", () => {
 
 		const created = await operator.mutation(api.sessions.create, {
 			title: "Live mapping event",
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja"],
+			audienceLanguages: ["en", "ja"],
 			translationMappings: [
 				{ term: "Echo", targetLanguage: "ja", translation: "エコー" },
 			],

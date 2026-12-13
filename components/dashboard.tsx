@@ -184,10 +184,7 @@ function LiveLaunchpad({ session }: { session: DashboardSession }) {
 
 	const elapsedLabel = formatElapsedSeconds(elapsedSeconds);
 
-	const languageRoute = formatLanguageRoute(
-		session.spokenLanguages,
-		session.audienceLanguages,
-	);
+	const languageRoute = formatLanguageRoute(session.audienceLanguages);
 
 	return (
 		<article

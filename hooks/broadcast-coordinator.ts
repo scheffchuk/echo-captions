@@ -4,8 +4,10 @@ import type { Id } from "@/convex/_generated/dataModel";
 import {
 	activateCaptureBuffer,
 	appendCapture,
+	attachCaptureMetadata,
 	type CaptureBuffer,
 	type CapturedCommit,
+	type CapturedEntity,
 	type CaptureEvent,
 	createCaptureBuffer,
 	createRejectedCaptureOwner,
@@ -24,6 +26,7 @@ import {
 	toBroadcastCommandError,
 } from "@/hooks/broadcast-model";
 import type { OperatorCommitProjection } from "@/lib/operator-commit-feed";
+import type { SpeakerAliases, SpeakerNamesMap } from "@/shared/speakers";
 
 export type BroadcastLifecycleStatus =
 	| "active"
@@ -40,6 +43,26 @@ export type BroadcastCommitInput = FunctionArgs<
 	typeof api.captions.acceptCommit
 >;
 
+export type BroadcastCommitMetadataEvent = {
+	generation: number;
+	commitId: string;
+	speakerId?: string;
+	entities?: readonly CapturedEntity[];
+};
+
+export type BroadcastSpeakersUpdateEvent = {
+	generation: number;
+	aliases: SpeakerAliases;
+	names: SpeakerNamesMap;
+};
+
+type AttachCommitMetadataArgs = {
+	sessionId: Id<"sessions">;
+	commitId: string;
+	speakerId?: string;
+	entities?: CapturedEntity[];
+};
+
 export type BroadcastCoordinatorAdapters = {
 	connect: () => Promise<number | false>;
 	disconnect: () => Promise<void>;
@@ -53,6 +76,17 @@ export type BroadcastCoordinatorAdapters = {
 		lastCommitOrdinal: number;
 	}>;
 	acceptCommit: (args: BroadcastCommitInput) => Promise<void>;
+	attachCommitMetadata?: (args: {
+		sessionId: Id<"sessions">;
+		commitId: string;
+		speakerId?: string;
+		entities?: CapturedEntity[];
+	}) => Promise<void>;
+	syncSpeakers?: (args: {
+		broadcastId: Id<"broadcasts">;
+		aliases: SpeakerAliases;
+		names: SpeakerNamesMap;
+	}) => Promise<void>;
 };
 
 export type BroadcastCoordinatorTimers = {
@@ -119,6 +153,7 @@ export function createBroadcastCoordinator({
 	let realtimeFailed = false;
 	let lastAcceptedOrdinal = 0;
 	let captureBuffer: CaptureBuffer = createCaptureBuffer();
+	let pendingSpeakersUpdate: BroadcastSpeakersUpdateEvent | null = null;
 	let heartbeatTimer: number | null = null;
 	let heartbeatFailureReported = false;
 	let commandKind: BroadcastCommand["kind"] | null = null;
@@ -248,20 +283,28 @@ export function createBroadcastCoordinator({
 			return;
 		}
 
+		const optimisticEntry: OperatorCommitProjection = {
+			commitId: capture.commitId,
+			broadcastId: activation.broadcastId,
+			broadcastSequence: activation.sequence,
+			commitOrdinal: capture.commitOrdinal,
+			sourceText: capture.sourceText,
+			sourceLanguage: capture.sourceLanguage,
+			translations: {},
+			status: "pending",
+		};
+
+		if (capture.speakerId !== undefined) {
+			optimisticEntry.speakerId = capture.speakerId;
+		}
+
+		if (capture.entities !== undefined) {
+			optimisticEntry.entities = [...capture.entities];
+		}
+
 		snapshot = {
 			...snapshot,
-			optimisticCaptures: [
-				...snapshot.optimisticCaptures,
-				{
-					commitId: capture.commitId,
-					broadcastSequence: activation.sequence,
-					commitOrdinal: capture.commitOrdinal,
-					sourceText: capture.sourceText,
-					sourceLanguage: capture.sourceLanguage,
-					translations: {},
-					status: "pending",
-				},
-			],
+			optimisticCaptures: [...snapshot.optimisticCaptures, optimisticEntry],
 		};
 		emit();
 	};
@@ -324,14 +367,24 @@ export function createBroadcastCoordinator({
 			setOptimisticCapture(capture, activation);
 
 			try {
-				await currentAdapters.acceptCommit({
+				const commitArgs: BroadcastCommitInput = {
 					sessionId: activeSessionId,
 					broadcastId: activation.broadcastId,
 					commitOrdinal: capture.commitOrdinal,
 					commitId: capture.commitId,
 					sourceText: capture.sourceText,
 					sourceLanguage: capture.sourceLanguage,
-				});
+				};
+
+				if (capture.speakerId !== undefined) {
+					commitArgs.speakerId = capture.speakerId;
+				}
+
+				if (capture.entities !== undefined && capture.entities.length > 0) {
+					commitArgs.entities = [...capture.entities];
+				}
+
+				await currentAdapters.acceptCommit(commitArgs);
 				lastAcceptedOrdinal = Math.max(
 					lastAcceptedOrdinal,
 					capture.commitOrdinal,
@@ -393,6 +446,7 @@ export function createBroadcastCoordinator({
 			generation: captureBuffer.generation + 1,
 			broadcastId: null,
 		};
+		pendingSpeakersUpdate = null;
 		updateHeartbeat();
 		emit();
 	};
@@ -490,6 +544,23 @@ export function createBroadcastCoordinator({
 
 		if (!activationFailed) {
 			await drainCaptures();
+
+			if (
+				pendingSpeakersUpdate &&
+				pendingSpeakersUpdate.generation === captureBuffer.generation &&
+				currentAdapters.syncSpeakers
+			) {
+				const update = pendingSpeakersUpdate;
+				pendingSpeakersUpdate = null;
+				void currentAdapters
+					.syncSpeakers({
+						broadcastId: activation.broadcastId,
+						aliases: update.aliases,
+						names: update.names,
+					})
+					.catch(() => {});
+			}
+
 			activationFailed = realtimeFailed;
 		}
 
@@ -739,6 +810,101 @@ export function createBroadcastCoordinator({
 		}
 	};
 
+	const offerCommitMetadata = (event: BroadcastCommitMetadataEvent) => {
+		if (event.generation !== captureBuffer.generation) return;
+
+		const updated = attachCaptureMetadata(captureBuffer, event.commitId, {
+			speakerId: event.speakerId,
+			entities: event.entities,
+		});
+
+		captureBuffer = updated.buffer;
+
+		let optimisticChanged = false;
+
+		const nextOptimistic = snapshot.optimisticCaptures.map((capture) => {
+			if (capture.commitId !== event.commitId) return capture;
+			optimisticChanged = true;
+
+			const nextCapture: OperatorCommitProjection = { ...capture };
+
+			if (event.speakerId !== undefined) {
+				nextCapture.speakerId = event.speakerId;
+			}
+
+			if (event.entities !== undefined) {
+				nextCapture.entities = [...event.entities];
+			}
+
+			return nextCapture;
+		});
+
+		if (optimisticChanged) {
+			snapshot = { ...snapshot, optimisticCaptures: nextOptimistic };
+			emit();
+		}
+
+		if (updated.matched) return;
+
+		const activeSessionId = sessionId;
+		const currentAdapters = recordingAdapters;
+
+		if (
+			!activeSessionId ||
+			!currentAdapters?.attachCommitMetadata ||
+			disposed ||
+			lifecycle.tag === "abandoning"
+		) {
+			return;
+		}
+
+		const attachMetadata = currentAdapters.attachCommitMetadata;
+
+		void serialize(async () => {
+			const payload: AttachCommitMetadataArgs = {
+				sessionId: activeSessionId,
+				commitId: event.commitId,
+			};
+
+			if (event.speakerId !== undefined) {
+				payload.speakerId = event.speakerId;
+			}
+
+			if (event.entities !== undefined && event.entities.length > 0) {
+				payload.entities = [...event.entities];
+			}
+
+			await attachMetadata(payload).catch(() => {});
+		});
+	};
+
+	const offerSpeakersUpdate = (event: BroadcastSpeakersUpdateEvent) => {
+		if (event.generation !== captureBuffer.generation) return;
+
+		const activation = getActiveActivation();
+		const currentAdapters = recordingAdapters;
+
+		if (
+			!activation ||
+			!currentAdapters?.syncSpeakers ||
+			disposed ||
+			lifecycle.tag === "abandoning"
+		) {
+			pendingSpeakersUpdate = event;
+
+			return;
+		}
+
+		const syncSpeakers = currentAdapters.syncSpeakers;
+		pendingSpeakersUpdate = null;
+
+		void syncSpeakers({
+			broadcastId: activation.broadcastId,
+			aliases: event.aliases,
+			names: event.names,
+		}).catch(() => {});
+	};
+
 	const dispose = () => {
 		if (disposed) return;
 		disposed = true;
@@ -755,6 +921,8 @@ export function createBroadcastCoordinator({
 		update,
 		run,
 		offerCapture,
+		offerCommitMetadata,
+		offerSpeakersUpdate,
 		handleRealtimeError,
 		handlePagehide,
 		dispose,

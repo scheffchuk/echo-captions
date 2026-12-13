@@ -1,6 +1,16 @@
+export type CaptionEntity = {
+	text: string;
+	entityType: string;
+	startChar: number;
+	endChar: number;
+};
+
 export type CaptionSegment = {
+	broadcastId?: string;
 	sourceText: string;
 	sourceLanguage: string;
+	speakerId?: string;
+	entities?: readonly CaptionEntity[];
 	translations: Record<string, string>;
 	status: "translating" | "translated" | "failed";
 };

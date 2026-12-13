@@ -731,3 +731,73 @@ export function validateFinalCommitOrdinal(value: number) {
 		});
 	}
 }
+
+const MAX_BROADCAST_SPEAKER_ROWS = 200;
+
+export async function syncBroadcastSpeakers(
+	ctx: MutationCtx,
+	args: {
+		broadcastId: Id<"broadcasts">;
+		aliases: Record<string, string>;
+		names: Record<string, string>;
+	},
+) {
+	const ownerId = await requireCurrentOperatorId(ctx);
+	const broadcast = await getOwnedBroadcast(ctx, args.broadcastId, ownerId);
+
+	const existing = await ctx.db
+		.query("broadcastSpeakers")
+		.withIndex("by_broadcast_id", (q) => q.eq("broadcastId", broadcast._id))
+		.unique();
+
+	if (existing) {
+		await ctx.db.patch(existing._id, {
+			aliases: args.aliases,
+			names: args.names,
+		});
+	} else {
+		await ctx.db.insert("broadcastSpeakers", {
+			sessionId: broadcast.sessionId,
+			broadcastId: broadcast._id,
+			aliases: args.aliases,
+			names: args.names,
+		});
+	}
+
+	return null;
+}
+
+export async function listBroadcastSpeakersBySession(
+	ctx: QueryCtx,
+	sessionId: Id<"sessions">,
+): Promise<
+	Record<
+		string,
+		{ aliases: Record<string, string>; names: Record<string, string> }
+	>
+> {
+	const session = await ctx.db.get("sessions", sessionId);
+
+	if (!session || session.deletionRequestedAt !== undefined) {
+		return {};
+	}
+
+	const rows = await ctx.db
+		.query("broadcastSpeakers")
+		.withIndex("by_session_id", (q) => q.eq("sessionId", sessionId))
+		.take(MAX_BROADCAST_SPEAKER_ROWS);
+
+	const byBroadcast: Record<
+		string,
+		{ aliases: Record<string, string>; names: Record<string, string> }
+	> = {};
+
+	for (const row of rows) {
+		byBroadcast[row.broadcastId] = {
+			aliases: row.aliases,
+			names: row.names,
+		};
+	}
+
+	return byBroadcast;
+}

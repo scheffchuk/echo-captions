@@ -26,6 +26,50 @@ export const broadcastStatusValidator = v.union(
 	v.literal("sealed"),
 );
 
+export const speechCommitStrategyValidator = v.union(
+	v.literal("turn_prediction"),
+	v.literal("vad"),
+);
+
+export const speechEntityCategoryValidator = v.union(
+	v.literal("off"),
+	v.literal("pii"),
+	v.literal("phi"),
+	v.literal("pci"),
+	v.literal("all"),
+);
+
+export const speechEntityRedactionModeValidator = v.union(
+	v.literal("enumerated_entity_type"),
+	v.literal("entity_type"),
+	v.literal("redacted"),
+);
+
+export const speechConfigValidator = v.object({
+	commitStrategy: speechCommitStrategyValidator,
+	multilangMode: v.boolean(),
+	diarize: v.boolean(),
+	inferSpeakerNames: v.boolean(),
+	filterBackgroundAudio: v.boolean(),
+	noVerbatim: v.boolean(),
+	entityDetection: speechEntityCategoryValidator,
+	entityRedaction: speechEntityCategoryValidator,
+	entityRedactionMode: speechEntityRedactionModeValidator,
+	transcriptEdit: v.string(),
+});
+
+export const detectedEntityValidator = v.object({
+	text: v.string(),
+	entityType: v.string(),
+	startChar: v.number(),
+	endChar: v.number(),
+});
+
+export const broadcastSpeakerStateValidator = v.object({
+	aliases: v.record(v.string(), v.string()),
+	names: v.record(v.string(), v.string()),
+});
+
 export const translationMappingValidator = v.object({
 	term: v.string(),
 	targetLanguage: v.string(),
@@ -44,12 +88,12 @@ export const sessionTableValidator = v.object({
 	ownerId: v.id("users"),
 	description: v.optional(v.string()),
 	eventDate: v.optional(v.number()),
-	spokenLanguages: v.array(v.string()),
 	audienceLanguages: v.array(v.string()),
 	lastCommitSequence: v.number(),
 	lastBroadcastSequence: v.number(),
 	deletionRequestedAt: v.optional(v.number()),
 	translationMappingRevisionId: v.optional(v.id("translationMappingRevisions")),
+	speechConfig: v.optional(speechConfigValidator),
 	lastActivityAt: v.optional(v.number()),
 });
 
@@ -67,6 +111,8 @@ export const acceptedCommitTableValidator = v.object({
 	sequence: v.number(),
 	sourceText: v.string(),
 	sourceLanguage: v.string(),
+	speakerId: v.optional(v.string()),
+	entities: v.optional(v.array(detectedEntityValidator)),
 	translationTargets: v.array(v.string()),
 	translationMappingRevisionId: v.optional(v.id("translationMappingRevisions")),
 	targetCount: v.number(),
@@ -102,6 +148,19 @@ export default defineSchema({
 	translationMappingRevisions: defineTable(
 		translationMappingRevisionTableValidator.fields,
 	).index("by_session_id_and_revision", ["sessionId", "revision"]),
+	sessionKeytermLibraries: defineTable({
+		sessionId: v.id("sessions"),
+		termsText: v.string(),
+		termCount: v.number(),
+	}).index("by_session_id", ["sessionId"]),
+	broadcastSpeakers: defineTable({
+		sessionId: v.id("sessions"),
+		broadcastId: v.id("broadcasts"),
+		aliases: v.record(v.string(), v.string()),
+		names: v.record(v.string(), v.string()),
+	})
+		.index("by_session_id", ["sessionId"])
+		.index("by_broadcast_id", ["broadcastId"]),
 	acceptedCommits: defineTable(acceptedCommitTableValidator.fields)
 		.index("by_session_id_and_commit_id", ["sessionId", "commitId"])
 		.index("by_commit_id", ["commitId"])
@@ -137,6 +196,8 @@ export default defineSchema({
 		sequence: v.number(),
 		sourceText: v.string(),
 		sourceLanguage: v.string(),
+		speakerId: v.optional(v.string()),
+		entities: v.optional(v.array(detectedEntityValidator)),
 		status: segmentStatusValidator,
 		translations: v.record(v.string(), v.string()),
 		acceptedCommitId: v.id("acceptedCommits"),

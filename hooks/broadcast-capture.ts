@@ -1,9 +1,18 @@
+export type CapturedEntity = {
+	text: string;
+	entityType: string;
+	startChar: number;
+	endChar: number;
+};
+
 export type CaptureEvent = {
 	generation: number;
 	commitId: string;
 	sourceText: string;
 	sourceLanguage: string;
 	capturedAt: number;
+	speakerId?: string;
+	entities?: readonly CapturedEntity[];
 };
 
 export type CapturedCommit = Omit<CaptureEvent, "generation"> & {
@@ -68,6 +77,14 @@ export function appendCapture(buffer: CaptureBuffer, event: CaptureEvent) {
 		capturedAt: event.capturedAt,
 	};
 
+	if (event.speakerId !== undefined) {
+		capture.speakerId = event.speakerId;
+	}
+
+	if (event.entities !== undefined) {
+		capture.entities = event.entities;
+	}
+
 	return {
 		buffer: {
 			...buffer,
@@ -75,6 +92,46 @@ export function appendCapture(buffer: CaptureBuffer, event: CaptureEvent) {
 			pending: [...buffer.pending, capture],
 		},
 		capture,
+	};
+}
+
+export function attachCaptureMetadata(
+	buffer: CaptureBuffer,
+	commitId: string,
+	metadata: {
+		speakerId?: string;
+		entities?: readonly CapturedEntity[];
+	},
+) {
+	let matched = false;
+
+	const pending = buffer.pending.map((capture) => {
+		if (capture.commitId !== commitId) return capture;
+		matched = true;
+
+		const updated: CapturedCommit = { ...capture };
+
+		if (metadata.speakerId !== undefined) {
+			updated.speakerId = metadata.speakerId;
+		}
+
+		if (metadata.entities !== undefined) {
+			updated.entities = metadata.entities;
+		}
+
+		return updated;
+	});
+
+	if (!matched) {
+		return { buffer, matched: false };
+	}
+
+	return {
+		buffer: {
+			...buffer,
+			pending,
+		},
+		matched: true,
 	};
 }
 

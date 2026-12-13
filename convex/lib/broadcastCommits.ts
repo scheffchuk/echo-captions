@@ -72,6 +72,54 @@ function toReceipt(commit: AcceptedCommit) {
 	};
 }
 
+export type DetectedEntityInput = {
+	text: string;
+	entityType: string;
+	startChar: number;
+	endChar: number;
+};
+
+type AcceptedCommitInsert = {
+	sessionId: Id<"sessions">;
+	broadcastId: Id<"broadcasts">;
+	broadcastSequence: number;
+	commitOrdinal: number;
+	commitId: string;
+	sequence: number;
+	sourceText: string;
+	sourceLanguage: string;
+	speakerId?: string;
+	entities?: DetectedEntityInput[];
+	translationTargets: string[];
+	translationMappingRevisionId?: Id<"translationMappingRevisions">;
+	targetCount: number;
+	completedTargetCount: number;
+	failedTargetCount: number;
+	status: "pending";
+};
+
+type CommitMetadataPatch = {
+	speakerId?: string;
+	entities?: DetectedEntityInput[];
+};
+
+type SegmentInsert = {
+	sessionId: Id<"sessions">;
+	broadcastId: Id<"broadcasts">;
+	broadcastSequence: number;
+	commitOrdinal: number;
+	commitId: string;
+	sequence: number;
+	sourceText: string;
+	sourceLanguage: string;
+	speakerId?: string;
+	entities?: DetectedEntityInput[];
+	status: "translated" | "failed";
+	translations: Record<string, string>;
+	acceptedCommitId: Id<"acceptedCommits">;
+	error?: string;
+};
+
 export async function acceptBroadcastCommit(
 	ctx: MutationCtx,
 	args: {
@@ -81,6 +129,8 @@ export async function acceptBroadcastCommit(
 		commitId: string;
 		sourceText: string;
 		sourceLanguage: string;
+		speakerId?: string;
+		entities?: DetectedEntityInput[];
 	},
 ) {
 	const operatorId = await requireCurrentOperatorId(ctx);
@@ -95,7 +145,7 @@ export async function acceptBroadcastCommit(
 
 	const sourceLanguage = resolveSourceLanguage(
 		args.sourceLanguage.trim() || undefined,
-		session.spokenLanguages,
+		session.audienceLanguages[0],
 	);
 
 	const existingAccepted = await ctx.db
@@ -153,7 +203,7 @@ export async function acceptBroadcastCommit(
 
 	const sequence = session.lastCommitSequence + 1;
 
-	const acceptedCommit = {
+	const acceptedCommit: AcceptedCommitInsert = {
 		sessionId: args.sessionId,
 		broadcastId: args.broadcastId,
 		broadcastSequence: broadcast.sequence,
@@ -166,16 +216,24 @@ export async function acceptBroadcastCommit(
 		targetCount: translationTargets.length,
 		completedTargetCount: 0,
 		failedTargetCount: 0,
-		status: "pending" as const,
+		status: "pending",
 	};
 
-	const acceptedCommitDoc = mappingRevisionId
-		? { ...acceptedCommit, translationMappingRevisionId: mappingRevisionId }
-		: acceptedCommit;
+	if (args.speakerId) {
+		acceptedCommit.speakerId = args.speakerId;
+	}
+
+	if (args.entities && args.entities.length > 0) {
+		acceptedCommit.entities = args.entities;
+	}
+
+	if (mappingRevisionId) {
+		acceptedCommit.translationMappingRevisionId = mappingRevisionId;
+	}
 
 	const acceptedCommitId = await ctx.db.insert(
 		"acceptedCommits",
-		acceptedCommitDoc,
+		acceptedCommit,
 	);
 
 	const lastActivityAt = Date.now();
@@ -237,6 +295,54 @@ export async function acceptBroadcastCommit(
 		failedTargetCount: 0,
 		segmentId: null,
 	};
+}
+
+export async function attachBroadcastCommitMetadata(
+	ctx: MutationCtx,
+	args: {
+		sessionId: Id<"sessions">;
+		commitId: string;
+		speakerId?: string;
+		entities?: DetectedEntityInput[];
+	},
+) {
+	const operatorId = await requireCurrentOperatorId(ctx);
+	await getAvailableOwnedSession(ctx, args.sessionId, operatorId);
+
+	const commit = await ctx.db
+		.query("acceptedCommits")
+		.withIndex("by_session_id_and_commit_id", (q) =>
+			q.eq("sessionId", args.sessionId).eq("commitId", args.commitId),
+		)
+		.unique();
+
+	if (!commit) return null;
+
+	const patch: CommitMetadataPatch = {};
+
+	if (args.speakerId !== undefined && args.speakerId.trim().length > 0) {
+		patch.speakerId = args.speakerId.trim();
+	}
+
+	if (args.entities !== undefined && args.entities.length > 0) {
+		patch.entities = args.entities;
+	}
+
+	if (patch.speakerId === undefined && patch.entities === undefined) {
+		return null;
+	}
+
+	await ctx.db.patch(commit._id, patch);
+
+	if (commit.segmentId) {
+		const segment = await ctx.db.get("segments", commit.segmentId);
+
+		if (segment && segment.acceptedCommitId === commit._id) {
+			await ctx.db.patch(segment._id, patch);
+		}
+	}
+
+	return null;
 }
 
 export async function retryBroadcastCommit(
@@ -412,7 +518,7 @@ async function createFinishedSegment(
 		return existing._id;
 	}
 
-	const segmentFields = {
+	const segmentFields: SegmentInsert = {
 		sessionId: commit.sessionId,
 		broadcastId: commit.broadcastId,
 		broadcastSequence: commit.broadcastSequence,
@@ -426,10 +532,19 @@ async function createFinishedSegment(
 		acceptedCommitId: commit._id,
 	};
 
-	return await ctx.db.insert(
-		"segments",
-		status === "failed" && error ? { ...segmentFields, error } : segmentFields,
-	);
+	if (commit.speakerId !== undefined) {
+		segmentFields.speakerId = commit.speakerId;
+	}
+
+	if (commit.entities !== undefined) {
+		segmentFields.entities = commit.entities;
+	}
+
+	if (status === "failed" && error) {
+		segmentFields.error = error;
+	}
+
+	return await ctx.db.insert("segments", segmentFields);
 }
 
 async function publishAcceptedCommit(

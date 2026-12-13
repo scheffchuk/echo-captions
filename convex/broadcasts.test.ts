@@ -43,7 +43,6 @@ async function seedOperator(t: BroadcastTest) {
 				title: slug,
 				slug,
 				ownerId: operatorId,
-				spokenLanguages: ["en"],
 				audienceLanguages: ["en"],
 				lastCommitSequence: 0,
 				lastBroadcastSequence: 0,
@@ -452,8 +451,7 @@ describe("Broadcast lifecycle", () => {
 
 		const created = await operator.mutation(api.sessions.create, {
 			title: "Reserved slug event",
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja"],
+			audienceLanguages: ["en", "ja"],
 		});
 
 		const session = await operator.query(api.sessions.getMineBySlug, {

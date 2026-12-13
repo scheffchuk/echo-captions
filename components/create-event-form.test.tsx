@@ -68,7 +68,7 @@ describe("CreateEventForm", () => {
 		expect(within(dialog).getByText("Event details")).toBeInTheDocument();
 	});
 
-	it("validates spoken languages before allowing creation", async () => {
+	it("validates caption languages before allowing creation", async () => {
 		const user = await openForm();
 		await goToLanguages(user);
 
@@ -77,7 +77,7 @@ describe("CreateEventForm", () => {
 
 		expect(
 			within(screen.getByRole("dialog")).getByText(
-				"Add at least one spoken language",
+				"Add at least one caption language",
 			),
 		).toBeInTheDocument();
 		expect(createSession).not.toHaveBeenCalled();
@@ -110,9 +110,6 @@ describe("CreateEventForm", () => {
 			expect(screen.getByText("Languages")).toBeInTheDocument(),
 		);
 
-		await user.click(
-			screen.getByRole("button", { name: "Add another audience language" }),
-		);
 		await user.click(screen.getByRole("button", { name: /Japanese/ }));
 		await user.click(screen.getByRole("button", { name: "Add mapping" }));
 		await user.type(screen.getByPlaceholderText("e.g. shici"), "  Echo  ");
@@ -130,8 +127,7 @@ describe("CreateEventForm", () => {
 			title: "The Night Library",
 			description: "A reading",
 			eventDate: expect.any(Number),
-			spokenLanguages: ["en"],
-			audienceLanguagesExtra: ["ja"],
+			audienceLanguages: ["en", "ja"],
 			translationMappings: [
 				{ term: "Echo", targetLanguage: "ja", translation: "エコー" },
 			],

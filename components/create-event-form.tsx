@@ -42,7 +42,7 @@ import { api } from "@/convex/_generated/api";
 import { getPublicConvexError } from "@/lib/expected-errors";
 import { getCommonLanguageName } from "@/lib/languages";
 import { cn } from "@/lib/utils";
-import { COMMON_LANGUAGES, MAX_SPOKEN_LANGUAGES } from "@/shared/languages";
+import { COMMON_LANGUAGES } from "@/shared/languages";
 import {
 	createTranslationMappingDraft,
 	projectTranslationMappingDraft,
@@ -54,8 +54,7 @@ type FormValues = {
 	eventName: string;
 	eventDescription: string;
 	eventDate: Date | undefined;
-	spokenLanguages: string[];
-	audienceLanguagesExtra: string[];
+	audienceLanguages: string[];
 	translationMappings: TranslationMappingDraftRow[];
 };
 
@@ -63,12 +62,10 @@ function validateEventName(value: string): string | undefined {
 	return value.length === 0 ? "Event name is required" : undefined;
 }
 
-function validateSpokenLanguages(value: readonly string[]): string | undefined {
-	if (value.length < 1) return "Add at least one spoken language";
-
-	if (value.length > MAX_SPOKEN_LANGUAGES) {
-		return `At most ${MAX_SPOKEN_LANGUAGES} spoken languages`;
-	}
+function validateAudienceLanguages(
+	value: readonly string[],
+): string | undefined {
+	if (value.length < 1) return "Add at least one caption language";
 
 	return undefined;
 }
@@ -79,15 +76,15 @@ function validateCreateEventForm({
 	value: FormValues;
 }): SubmitError | undefined {
 	const eventNameError = validateEventName(value.eventName);
-	const spokenError = validateSpokenLanguages(value.spokenLanguages);
+	const audienceError = validateAudienceLanguages(value.audienceLanguages);
 
-	if (!eventNameError && !spokenError) return undefined;
+	if (!eventNameError && !audienceError) return undefined;
 
 	const fields: Partial<Record<keyof FormValues, FormFieldMessage>> = {};
 
 	if (eventNameError) fields.eventName = eventNameError;
 
-	if (spokenError) fields.spokenLanguages = spokenError;
+	if (audienceError) fields.audienceLanguages = audienceError;
 
 	return { fields };
 }
@@ -96,8 +93,7 @@ const DEFAULT_FORM_VALUES: FormValues = {
 	eventName: "",
 	eventDescription: "",
 	eventDate: undefined,
-	spokenLanguages: ["en"],
-	audienceLanguagesExtra: [],
+	audienceLanguages: ["en"],
 	translationMappings: [],
 };
 
@@ -111,9 +107,7 @@ function createSessionInput(values: FormValues) {
 		translation: row.translation.trim(),
 	}));
 
-	const audienceCodes = Array.from(
-		new Set([...values.spokenLanguages, ...values.audienceLanguagesExtra]),
-	);
+	const audienceCodes = Array.from(new Set(values.audienceLanguages));
 
 	const mappingInput = projectTranslationMappingDraft(
 		createTranslationMappingDraft({ rows: trimmedMappings }),
@@ -132,8 +126,7 @@ function createSessionInput(values: FormValues) {
 		title: values.eventName.trim() || "Untitled",
 		description: eventDescription || undefined,
 		eventDate: values.eventDate?.getTime(),
-		spokenLanguages: [...values.spokenLanguages],
-		audienceLanguagesExtra: [...values.audienceLanguagesExtra],
+		audienceLanguages: audienceCodes,
 		translationMappings: mappingInput.mappings,
 	};
 }
@@ -252,8 +245,9 @@ const STEPS = [
 	},
 	{
 		title: "Languages",
-		description: "What you’ll speak. Audience captions match by default.",
-		fields: ["spokenLanguages"] as const,
+		description:
+			"Choose the languages your audience can read. Speech is detected automatically.",
+		fields: ["audienceLanguages"] as const,
 	},
 ];
 
@@ -607,148 +601,95 @@ function EventDateField({
 }
 
 function StepLanguages({ form }: { form: CreateEventFormApi }) {
-	const [showAudienceExtras, setShowAudienceExtras] = useState(
-		() => form.getFieldValue("audienceLanguagesExtra").length > 0,
-	);
-
 	return (
 		<form.Field
-			name="spokenLanguages"
-			validators={{ onSubmit: ({ value }) => validateSpokenLanguages(value) }}
+			name="audienceLanguages"
+			validators={{
+				onSubmit: ({ value }) => validateAudienceLanguages(value),
+			}}
 		>
-			{(spokenField) => (
-				<form.Field name="audienceLanguagesExtra">
-					{(extraField) => {
-						const spoken = [...spokenField.state.value];
-						const extra = [...extraField.state.value];
+			{(audienceField) => {
+				const selected = [...audienceField.state.value];
 
-						const audienceSummary = spoken
-							.map(getCommonLanguageName)
-							.join(" · ");
+				const quickLanguages = QUICK_AUDIENCE_CODES.filter(
+					(code) => !selected.includes(code),
+				);
 
-						const quickAudience = QUICK_AUDIENCE_CODES.filter(
-							(code) => !spoken.includes(code) && !extra.includes(code),
-						);
+				const addLanguage = (code: string) => {
+					if (selected.includes(code)) return;
+					audienceField.handleChange([...selected, code]);
+				};
 
-						const audienceCodes = Array.from(new Set([...spoken, ...extra]));
-
-						const addExtra = (code: string) => {
-							if (spoken.includes(code) || extra.includes(code)) return;
-							extraField.handleChange([...extra, code]);
-							setShowAudienceExtras(true);
-						};
-
-						return (
-							<div className="space-y-5">
-								<Field>
-									<LabelWithHint
-										label="Spoken languages"
-										hint="Languages speakers will present in."
+				return (
+					<div className="space-y-5">
+						<Field>
+							<LabelWithHint
+								label="Caption languages"
+								hint="Languages your audience can read. Spoken speech is transcribed automatically in any language."
+							/>
+							<LanguageChips
+								selected={selected}
+								onRemove={(code) =>
+									audienceField.handleChange(selected.filter((c) => c !== code))
+								}
+								addButton={
+									<AddLanguageButton
+										disabledCodes={selected}
+										onAdd={addLanguage}
 									/>
-									<LanguageChips
-										selected={spoken}
-										onRemove={(code) =>
-											spokenField.handleChange(spoken.filter((c) => c !== code))
-										}
-										addButton={
-											<AddLanguageButton
-												disabledCodes={spoken}
-												disabled={spoken.length >= MAX_SPOKEN_LANGUAGES}
-												onAdd={(code) =>
-													spokenField.handleChange([...spoken, code])
-												}
-											/>
-										}
-									/>
-									<FieldError>
-										{fieldErrorMessage(spokenField.state.meta.errors)}
-									</FieldError>
-								</Field>
+								}
+							/>
+							<FieldError>
+								{fieldErrorMessage(audienceField.state.meta.errors)}
+							</FieldError>
+						</Field>
 
-								<div data-session-strip className="space-y-3 p-3.5">
-									<p className="font-sans text-xs text-muted-foreground text-pretty">
-										Audience will read{" "}
-										<span className="font-medium text-foreground">
-											{audienceSummary || "your spoken languages"}
-										</span>
-										{extra.length === 0 ? " by default." : "."}
-									</p>
-
-									{!showAudienceExtras ? (
+						{quickLanguages.length > 0 ? (
+							<div data-session-strip className="space-y-2.5 p-3.5">
+								<p data-kit="label" className="text-muted-foreground">
+									Quick add
+								</p>
+								<div className="flex flex-wrap gap-2">
+									{quickLanguages.map((code) => (
 										<Button
+											key={code}
 											type="button"
-											tone="link"
-											onClick={() => setShowAudienceExtras(true)}
+											size="sm"
+											tone="secondary"
+											onClick={() => addLanguage(code)}
 										>
-											Add another audience language
+											<Icon name="plus" size={12} />
+											{getCommonLanguageName(code)}
 										</Button>
-									) : (
-										<div className="space-y-3">
-											<p data-kit="label" className="text-muted-foreground">
-												Also offer captions in
-											</p>
-											{quickAudience.length > 0 ? (
-												<div className="flex flex-wrap gap-2">
-													{quickAudience.map((code) => (
-														<Button
-															key={code}
-															type="button"
-															size="sm"
-															tone="secondary"
-															onClick={() => addExtra(code)}
-														>
-															<Icon name="plus" size={12} />
-															{getCommonLanguageName(code)}
-														</Button>
-													))}
-												</div>
-											) : null}
-											<LanguageChips
-												selected={extra}
-												onRemove={(code) =>
-													extraField.handleChange(
-														extra.filter((c) => c !== code),
-													)
-												}
-												addButton={
-													<AddLanguageButton
-														disabledCodes={[...spoken, ...extra]}
-														onAdd={addExtra}
-													/>
-												}
-											/>
-										</div>
-									)}
+									))}
 								</div>
-
-								<form.Field name="translationMappings">
-									{(mappingField) => {
-										const projection = projectTranslationMappingDraft(
-											createTranslationMappingDraft({
-												rows: [...mappingField.state.value],
-											}),
-											audienceCodes,
-										);
-
-										const issues = projection.ok ? [] : projection.issues;
-
-										return (
-											<TranslationMappingsField
-												mappings={mappingField.state.value}
-												audienceCodes={audienceCodes}
-												issues={issues}
-												onChange={(mappings) =>
-													mappingField.handleChange(mappings)
-												}
-											/>
-										);
-									}}
-								</form.Field>
 							</div>
-						);
-					}}
-				</form.Field>
-			)}
+						) : null}
+
+						<form.Field name="translationMappings">
+							{(mappingField) => {
+								const projection = projectTranslationMappingDraft(
+									createTranslationMappingDraft({
+										rows: [...mappingField.state.value],
+									}),
+									selected,
+								);
+
+								const issues = projection.ok ? [] : projection.issues;
+
+								return (
+									<TranslationMappingsField
+										mappings={mappingField.state.value}
+										audienceCodes={selected}
+										issues={issues}
+										onChange={(mappings) => mappingField.handleChange(mappings)}
+									/>
+								);
+							}}
+						</form.Field>
+					</div>
+				);
+			}}
 		</form.Field>
 	);
 }

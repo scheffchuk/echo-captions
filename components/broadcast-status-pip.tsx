@@ -75,21 +75,9 @@ export function useBroadcastElapsedSeconds(
 }
 
 export function formatLanguageRoute(
-	spokenLanguages: readonly string[],
 	audienceLanguages: readonly string[],
 ): string {
-	const sources =
-		spokenLanguages.length > 0
-			? spokenLanguages
-			: audienceLanguages.slice(0, 1);
-
-	const targets = audienceLanguages.filter((code) => !sources.includes(code));
-
-	if (sources.length === 0) return "";
-
-	if (targets.length === 0) return sources.join(", ");
-
-	return `${sources.join(", ")} → ${targets.join(", ")}`;
+	return audienceLanguages.join(", ");
 }
 
 function StatusDot({ state }: { state: BroadcastDisplayState }) {
