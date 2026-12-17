@@ -118,8 +118,10 @@ export function isLanguagePairAvailable(
 	pair: LanguagePair,
 	audienceLanguages: readonly string[],
 ): boolean {
+	const available = new Set(audienceLanguages);
+
 	return (
-		pair.every((code) => audienceLanguages.includes(code)) &&
+		pair.every((code) => available.has(code)) &&
 		(pair.length === 1 || pair[0] !== pair[1])
 	);
 }
@@ -174,9 +176,45 @@ export function getStoredTextSize(): number {
 	return 1;
 }
 
+const preferenceListeners = new Set<() => void>();
+
+function notifyPreferenceListeners() {
+	for (const listener of preferenceListeners) {
+		listener();
+	}
+}
+
+export function subscribeViewerPreferences(listener: () => void): () => void {
+	preferenceListeners.add(listener);
+
+	if (typeof window === "undefined") {
+		return () => {
+			preferenceListeners.delete(listener);
+		};
+	}
+
+	const onStorage = (event: StorageEvent) => {
+		if (
+			event.key === null ||
+			event.key === TEXT_SIZE_KEY ||
+			event.key === HIGH_CONTRAST_KEY
+		) {
+			listener();
+		}
+	};
+
+	window.addEventListener("storage", onStorage);
+
+	return () => {
+		preferenceListeners.delete(listener);
+		window.removeEventListener("storage", onStorage);
+	};
+}
+
 export function setStoredTextSize(size: number) {
 	if (typeof window === "undefined") return;
 	localStorage.setItem(TEXT_SIZE_KEY, String(size));
+	notifyPreferenceListeners();
 }
 
 export function getStoredHighContrast(): boolean {
@@ -197,4 +235,5 @@ export function getStoredHighContrast(): boolean {
 export function setStoredHighContrast(enabled: boolean) {
 	if (typeof window === "undefined") return;
 	localStorage.setItem(HIGH_CONTRAST_KEY, enabled ? "true" : "false");
+	notifyPreferenceListeners();
 }

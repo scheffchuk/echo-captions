@@ -1,50 +1,9 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type {
-	BroadcastLifecycleStatus,
-	BroadcastVoiceState,
-} from "@/hooks/use-broadcast-recording";
+import type { BroadcastDisplayState } from "@/lib/broadcast-status";
 import { cn } from "@/lib/utils";
 
-export type BroadcastDisplayState =
-	| "live"
-	| "connecting"
-	| "lost"
-	| "stopping"
-	| "idle"
-	| "not-started"
-	| "paused";
-
-export function deriveBroadcastDisplayState({
-	voiceState,
-	broadcastStatus,
-	isLive,
-}: {
-	voiceState: BroadcastVoiceState;
-	broadcastStatus?: BroadcastLifecycleStatus;
-	isLive: boolean;
-}): BroadcastDisplayState {
-	if (broadcastStatus === "lost") return "lost";
-
-	if (broadcastStatus === "stopping") return "stopping";
-
-	if (voiceState === "connecting") return "connecting";
-
-	if (voiceState === "recording" || isLive) return "live";
-
-	return "idle";
-}
-
-export function formatElapsedSeconds(totalSeconds: number): string {
-	const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-	const hours = Math.floor(safeSeconds / 3600);
-	const minutes = Math.floor((safeSeconds % 3600) / 60);
-	const seconds = safeSeconds % 60;
-
-	return [hours, minutes, seconds]
-		.map((part) => String(part).padStart(2, "0"))
-		.join(":");
-}
+export type { BroadcastDisplayState };
 
 export function useBroadcastElapsedSeconds(
 	startedAt: number | null | undefined,
@@ -53,15 +12,17 @@ export function useBroadcastElapsedSeconds(
 	const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
 	useEffect(() => {
-		if (!isRunning || startedAt === null || startedAt === undefined) {
+		if (!isRunning) {
 			setElapsedSeconds(0);
 
 			return;
 		}
 
+		const effectiveStartedAt = startedAt ?? Date.now();
+
 		const update = () => {
 			setElapsedSeconds(
-				Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
+				Math.max(0, Math.floor((Date.now() - effectiveStartedAt) / 1000)),
 			);
 		};
 
@@ -72,12 +33,6 @@ export function useBroadcastElapsedSeconds(
 	}, [isRunning, startedAt]);
 
 	return elapsedSeconds;
-}
-
-export function formatLanguageRoute(
-	audienceLanguages: readonly string[],
-): string {
-	return audienceLanguages.join(", ");
 }
 
 function StatusDot({ state }: { state: BroadcastDisplayState }) {

@@ -136,7 +136,10 @@ export function useBroadcastRecording({
 	};
 
 	const bindingsRef = useRef(bindings);
-	bindingsRef.current = bindings;
+
+	useEffect(() => {
+		bindingsRef.current = bindings;
+	});
 
 	useEffect(() => {
 		const coordinator = createBroadcastCoordinator({

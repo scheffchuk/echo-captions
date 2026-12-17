@@ -29,11 +29,11 @@ import {
 import type { BroadcastAudioDevices } from "@/components/broadcast-control-bar";
 import { BroadcastWorkspaceView } from "@/components/broadcast-interface";
 import { BROADCAST_PANEL_ID } from "@/components/broadcast-panel";
+import type { useSessionOperatorCommits } from "@/hooks/use-session-operator-commits";
 import {
 	formatElapsedSeconds,
 	formatLanguageRoute,
-} from "@/components/broadcast-status-pip";
-import type { useSessionOperatorCommits } from "@/hooks/use-session-operator-commits";
+} from "@/lib/broadcast-status";
 import type { LanguagePair } from "@/lib/languages";
 
 const audioDevicesFixture: BroadcastAudioDevices = {

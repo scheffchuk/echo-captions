@@ -18,6 +18,88 @@ import { cn } from "@/lib/utils";
 
 export type BroadcastAudioDevices = ReturnType<typeof useAudioDevices>;
 
+type PrimaryButtonPresentation = {
+	label: string;
+	accessibleLabel: string;
+	tone: "primary" | "secondary" | "danger";
+	icon: "spinner" | "stop" | "record";
+	canShowHint: boolean;
+	busy: boolean;
+};
+
+function getPrimaryButtonPresentation(
+	voiceState: BroadcastVoiceState,
+	broadcastStatus: BroadcastLifecycleStatus | undefined,
+	compact: boolean,
+): PrimaryButtonPresentation {
+	if (broadcastStatus === "lost") {
+		return {
+			label: compact ? "resume" : "resume broadcast",
+			accessibleLabel: "Resume broadcast (Space)",
+			tone: "primary",
+			icon: "record",
+			canShowHint: !compact,
+			busy: false,
+		};
+	}
+
+	if (broadcastStatus === "stopping") {
+		return {
+			label: "finishing…",
+			accessibleLabel: "Finishing broadcast",
+			tone: "secondary",
+			icon: "record",
+			canShowHint: false,
+			busy: true,
+		};
+	}
+
+	if (voiceState === "connecting") {
+		return {
+			label: "connecting…",
+			accessibleLabel: "Connecting",
+			tone: "primary",
+			icon: "spinner",
+			canShowHint: false,
+			busy: true,
+		};
+	}
+
+	if (voiceState === "recording") {
+		return {
+			label: compact ? "stop" : "stop broadcast",
+			accessibleLabel: "Stop broadcast (Space)",
+			tone: "danger",
+			icon: "stop",
+			canShowHint: !compact,
+			busy: false,
+		};
+	}
+
+	return {
+		label: "go live",
+		accessibleLabel: "Go live (Space)",
+		tone: "primary",
+		icon: "record",
+		canShowHint: !compact,
+		busy: false,
+	};
+}
+
+function PrimaryButtonIcon({
+	icon,
+	compact,
+}: {
+	icon: PrimaryButtonPresentation["icon"];
+	compact: boolean;
+}) {
+	if (icon === "spinner") {
+		return <Loader2 className="size-4 animate-spin" aria-hidden />;
+	}
+
+	return <Icon name={icon} size={compact ? 12 : 14} />;
+}
+
 export function BroadcastPrimaryButton({
 	deviceId,
 	voiceState,
@@ -35,63 +117,27 @@ export function BroadcastPrimaryButton({
 	showShortcutHint?: boolean;
 	className?: string;
 }) {
-	const isVoiceActive = voiceState === "recording";
-	const isConnecting = voiceState === "connecting";
-	const isLost = broadcastStatus === "lost";
-	const isStopping = broadcastStatus === "stopping";
-	const recordDisabled = !deviceId || isConnecting || isStopping;
-
-	const recordLabel = isLost
-		? compact
-			? "resume"
-			: "resume broadcast"
-		: isStopping
-			? "finishing…"
-			: isConnecting
-				? "connecting…"
-				: isVoiceActive
-					? compact
-						? "stop"
-						: "stop broadcast"
-					: "go live";
-
-	const accessibleLabel = isLost
-		? "Resume broadcast (Space)"
-		: isStopping
-			? "Finishing broadcast"
-			: isConnecting
-				? "Connecting"
-				: isVoiceActive
-					? "Stop broadcast (Space)"
-					: "Go live (Space)";
+	const presentation = getPrimaryButtonPresentation(
+		voiceState,
+		broadcastStatus,
+		compact,
+	);
 
 	return (
 		<Button
 			type="button"
-			tone={
-				isStopping
-					? "secondary"
-					: isVoiceActive && !isLost
-						? "danger"
-						: "primary"
-			}
+			tone={presentation.tone}
 			size={compact ? "sm" : "lg"}
 			className={cn(compact ? "shrink-0" : "w-full", className)}
 			onClick={onRecordPress}
-			disabled={recordDisabled}
-			aria-label={accessibleLabel}
+			disabled={!deviceId || presentation.busy}
+			aria-label={presentation.accessibleLabel}
 			aria-keyshortcuts="Space"
 			title="Space"
 		>
-			{isConnecting ? (
-				<Loader2 className="size-4 animate-spin" aria-hidden />
-			) : isVoiceActive && !isLost ? (
-				<Icon name="stop" size={compact ? 12 : 14} />
-			) : (
-				<Icon name="record" size={compact ? 12 : 14} />
-			)}
-			<span>{recordLabel}</span>
-			{showShortcutHint && !compact && !isConnecting && !isStopping ? (
+			<PrimaryButtonIcon icon={presentation.icon} compact={compact} />
+			<span>{presentation.label}</span>
+			{showShortcutHint && presentation.canShowHint ? (
 				<span className="opacity-75" aria-hidden>
 					· space
 				</span>

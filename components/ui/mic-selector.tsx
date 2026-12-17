@@ -1,6 +1,6 @@
 import { Cause, Effect, Exit, Option, Stream } from "effect";
 import { ChevronsUpDown, Mic } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -35,17 +35,14 @@ export function MicSelector({
 	className?: string;
 	onError?: (message: string) => void;
 }) {
-	const { devices, loading, error, hasPermission, requestMicrophoneAccess } =
-		useAudioDevices(onError);
-
 	const [internalDevice, setInternalDevice] = useState(value ?? "");
 	const selectedDevice = value !== undefined ? value : internalDevice;
 
-	const defaultDeviceId = devices[0]?.deviceId || "";
-	useEffect(() => {
-		if (loading || error) return;
-
-		const nextDeviceId = devices.some(
+	const syncSelectedDevice = (
+		nextDevices: ReadonlyArray<Readonly<{ deviceId: string; label: string; groupId: string }>>,
+	) => {
+		const defaultDeviceId = nextDevices[0]?.deviceId || "";
+		const nextDeviceId = nextDevices.some(
 			(device) => device.deviceId === selectedDevice,
 		)
 			? selectedDevice
@@ -54,7 +51,10 @@ export function MicSelector({
 		if (nextDeviceId === selectedDevice) return;
 		setInternalDevice(nextDeviceId);
 		onValueChange?.(nextDeviceId);
-	}, [defaultDeviceId, devices, error, loading, onValueChange, selectedDevice]);
+	};
+
+	const { devices, loading, error, hasPermission, requestMicrophoneAccess } =
+		useAudioDevices(onError, syncSelectedDevice);
 
 	const currentDevice = devices.find((d) => d.deviceId === selectedDevice) ||
 		devices[0] || {
@@ -128,7 +128,14 @@ export function MicSelector({
 	);
 }
 
-export function useAudioDevices(onError?: (message: string) => void) {
+export function useAudioDevices(
+	onError?: (message: string) => void,
+	onDevicesChange?: (
+		devices: ReadonlyArray<
+			Readonly<{ deviceId: string; label: string; groupId: string }>
+		>,
+	) => void,
+) {
 	const mediaDevices = useMemo(getBrowserMediaDevices, []);
 	const [snapshot, setSnapshot] = useState<MicrophoneDeviceSnapshot>();
 
@@ -140,6 +147,18 @@ export function useAudioDevices(onError?: (message: string) => void) {
 	const [fatalError, setFatalError] = useState<{ cause: unknown } | null>(null);
 	const lifecycleGeneration = useRef(0);
 	const permissionRequests = useRef(new Set<AbortController>());
+
+	const handleStreamSnapshot = useEffectEvent(
+		(nextSnapshot: MicrophoneDeviceSnapshot) => {
+			setSnapshot(nextSnapshot);
+
+			if (nextSnapshot.status === "ready") {
+				onDevicesChange?.(nextSnapshot.devices);
+			} else {
+				onError?.(nextSnapshot.error.message);
+			}
+		},
+	);
 
 	useEffect(() => {
 		const streamController = new AbortController();
@@ -154,7 +173,9 @@ export function useAudioDevices(onError?: (message: string) => void) {
 
 		const consumeDevices = Stream.runForEach(deviceStream, (nextSnapshot) =>
 			Effect.sync(() => {
-				if (!streamController.signal.aborted) setSnapshot(nextSnapshot);
+				if (!streamController.signal.aborted) {
+					handleStreamSnapshot(nextSnapshot);
+				}
 			}),
 		);
 
@@ -192,10 +213,6 @@ export function useAudioDevices(onError?: (message: string) => void) {
 	const error = typedError?.message ?? null;
 	const loading = snapshot === undefined || permissionWaiting;
 
-	useEffect(() => {
-		if (typedError) onError?.(typedError.message);
-	}, [onError, typedError]);
-
 	const requestMicrophoneAccess = async () => {
 		const generation = lifecycleGeneration.current;
 		const controller = new AbortController();
@@ -225,6 +242,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 		if (Exit.isSuccess(result)) {
 			setHasPermission(true);
 			setSnapshot({ status: "ready", devices: result.value });
+			onDevicesChange?.(result.value);
 
 			return result;
 		}
@@ -236,6 +254,7 @@ export function useAudioDevices(onError?: (message: string) => void) {
 		if (typedFailure !== undefined) {
 			setHasPermission(false);
 			setPermissionError(typedFailure);
+			onError?.(typedFailure.message);
 		} else if (!Cause.hasInterruptsOnly(result.cause)) {
 			setFatalError({ cause: Cause.squash(result.cause) });
 		}

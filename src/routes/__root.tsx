@@ -1,5 +1,6 @@
 import {
 	createRootRoute,
+	type ErrorComponentProps,
 	HeadContent,
 	Outlet,
 	Scripts,
@@ -109,12 +110,17 @@ function NotFound() {
 	);
 }
 
-function DefaultError({ error, reset }: { error: Error; reset: () => void }) {
+function DefaultError({ error, reset }: ErrorComponentProps) {
+	const message =
+		error instanceof Error && error.message
+			? error.message
+			: "An unexpected error occurred.";
+
 	return (
 		<main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-6">
 			<div className="w-full max-w-md space-y-4">
 				<Alert tone="danger" title="Something went wrong">
-					{error.message || "An unexpected error occurred."}
+					{message}
 				</Alert>
 				<div className="flex justify-center">
 					<Button tone="primary" onClick={reset}>

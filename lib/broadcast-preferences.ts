@@ -41,7 +41,36 @@ export function getStoredPanelOpen(): boolean {
 	return true;
 }
 
+const panelOpenListeners = new Set<() => void>();
+
+export function subscribePanelOpen(listener: () => void): () => void {
+	panelOpenListeners.add(listener);
+
+	if (typeof window === "undefined") {
+		return () => {
+			panelOpenListeners.delete(listener);
+		};
+	}
+
+	const onStorage = (event: StorageEvent) => {
+		if (event.key === null || event.key === PANEL_OPEN_KEY) {
+			listener();
+		}
+	};
+
+	window.addEventListener("storage", onStorage);
+
+	return () => {
+		panelOpenListeners.delete(listener);
+		window.removeEventListener("storage", onStorage);
+	};
+}
+
 export function setStoredPanelOpen(open: boolean) {
 	if (typeof window === "undefined") return;
 	localStorage.setItem(PANEL_OPEN_KEY, open ? "true" : "false");
+
+	for (const listener of panelOpenListeners) {
+		listener();
+	}
 }

@@ -87,50 +87,40 @@ function findFirstVisibleRow(
 	return found;
 }
 
-export function CaptionFeed({
+function resolveCaptionItemSpeaker(
+	item: CaptionFeedItem,
+	speakersByBroadcast: Record<string, BroadcastSpeakerState> | undefined,
+): string | undefined {
+	if (!item.segment.speakerId) return undefined;
+
+	const state = item.segment.broadcastId
+		? speakersByBroadcast?.[item.segment.broadcastId]
+		: undefined;
+
+	return formatSpeakerLabel(
+		item.segment.speakerId,
+		state?.aliases,
+		state?.names,
+	);
+}
+
+function useCaptionFeedScroll({
 	items,
+	loadingMore,
 	languageCode,
-	speakersByBroadcast,
-	partialText,
-	partialSpeakerLabel,
-	showPartial = false,
-	partialPrefix,
-	textScale = 1,
-	loadingMore = false,
-	emptyMessage,
-	animateEntries = false,
-	bottomAnchored = false,
-	fadeOlder = false,
-	className,
-	jumpButtonClassName,
-	renderItemActions,
-	onLoadOlder,
-	canLoadOlder = false,
+	textScale,
+	latestKey,
 }: {
 	items: CaptionFeedItem[];
+	loadingMore: boolean;
 	languageCode: string;
-	speakersByBroadcast?: Record<string, BroadcastSpeakerState>;
-	partialText?: string;
-	partialSpeakerLabel?: string;
-	showPartial?: boolean;
-	partialPrefix?: string;
-	textScale?: number;
-	loadingMore?: boolean;
-	emptyMessage?: string;
-	animateEntries?: boolean;
-	bottomAnchored?: boolean;
-	fadeOlder?: boolean;
-	className?: string;
-	jumpButtonClassName?: string;
-	renderItemActions?: (commitId: string) => ReactNode;
-	onLoadOlder?: () => void;
-	canLoadOlder?: boolean;
+	textScale: number;
+	latestKey: string;
 }) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
 	const [pinnedToLatest, setPinnedToLatest] = useState(true);
-	const pinnedToLatestRef = useRef(pinnedToLatest);
-	pinnedToLatestRef.current = pinnedToLatest;
+	const pinnedToLatestRef = useRef(true);
 
 	const previousLayout = useRef<{
 		firstId: string | undefined;
@@ -206,22 +196,6 @@ export function CaptionFeed({
 		};
 	}, [items, loadingMore, languageCode, textScale]);
 
-	const lastItem = items.at(-1);
-
-	const lastDisplayText = lastItem
-		? getSegmentDisplay(lastItem.segment, languageCode).text
-		: "";
-
-	const latestKey = [
-		items.length,
-		lastItem?.id ?? "",
-		lastDisplayText,
-		showPartial ? (partialText ?? "") : "",
-	].join("\0");
-
-	const hasContent =
-		items.length > 0 || (showPartial && partialText) || loadingMore;
-
 	const scrollToLatest = () => {
 		const node = scrollRef.current;
 
@@ -289,22 +263,294 @@ export function CaptionFeed({
 		setPinnedToLatest(true);
 	};
 
-	const resolveItemSpeaker = (item: CaptionFeedItem): string | undefined => {
-		if (!item.segment.speakerId) return undefined;
+	const snapshotLayoutForLoadOlder = () => {
+		const scroll = scrollRef.current;
 
-		const state = item.segment.broadcastId
-			? speakersByBroadcast?.[item.segment.broadcastId]
-			: undefined;
-
-		return formatSpeakerLabel(
-			item.segment.speakerId,
-			state?.aliases,
-			state?.names,
-		);
+		if (scroll && previousLayout.current) {
+			previousLayout.current.height = scroll.scrollHeight;
+			previousLayout.current.top = scroll.scrollTop;
+		}
 	};
 
+	return {
+		scrollRef,
+		contentRef,
+		pinnedToLatest,
+		handleScroll,
+		jumpToLatest,
+		snapshotLayoutForLoadOlder,
+	};
+}
+
+function CaptionFeedRow({
+	item,
+	previousItem,
+	isLast,
+	languageCode,
+	speakersByBroadcast,
+	fadeOlder,
+	textScale,
+	animateEntries,
+	renderItemActions,
+}: {
+	item: CaptionFeedItem;
+	previousItem: CaptionFeedItem | undefined;
+	isLast: boolean;
+	languageCode: string;
+	speakersByBroadcast?: Record<string, BroadcastSpeakerState>;
+	fadeOlder: boolean;
+	textScale: number;
+	animateEntries: boolean;
+	renderItemActions?: (commitId: string) => ReactNode;
+}) {
+	const display = getSegmentDisplay(item.segment, languageCode);
+	const speakerLabel = resolveCaptionItemSpeaker(item, speakersByBroadcast);
+
+	const previousSpeakerLabel = previousItem
+		? resolveCaptionItemSpeaker(previousItem, speakersByBroadcast)
+		: undefined;
+
+	const showSpeakerHeader =
+		speakerLabel !== undefined && speakerLabel !== previousSpeakerLabel;
+
+	return (
+		<div data-caption-id={item.id} className="caption-row">
+			{showSpeakerHeader ? (
+				<p
+					data-caption-speaker
+					className="mb-0.5 font-mono text-[11px] font-medium tracking-wide text-muted-foreground"
+				>
+					{speakerLabel}
+				</p>
+			) : null}
+			<CaptionLine
+				text={display.text}
+				pending={display.pending}
+				muted={fadeOlder && !isLast}
+				languageCode={languageCode}
+				textScale={textScale}
+				animate={animateEntries && isLast}
+			/>
+			{renderItemActions?.(item.id)}
+		</div>
+	);
+}
+
+function CaptionPartialLine({
+	partialText,
+	partialSpeakerLabel,
+	lastResolvedSpeaker,
+	partialPrefix,
+	fadeOlder,
+	textScale,
+	languageCode,
+}: {
+	partialText: string;
+	partialSpeakerLabel?: string;
+	lastResolvedSpeaker?: string;
+	partialPrefix?: string;
+	fadeOlder: boolean;
+	textScale: number;
+	languageCode: string;
+}) {
+	const showSpeaker =
+		Boolean(partialSpeakerLabel) && partialSpeakerLabel !== lastResolvedSpeaker;
+
+	return (
+		<div>
+			{showSpeaker ? (
+				<p
+					data-caption-speaker
+					className="mb-0.5 font-mono text-[11px] font-medium tracking-wide text-muted-foreground"
+				>
+					{partialSpeakerLabel}
+				</p>
+			) : null}
+			<p
+				className={cn(
+					"font-normal text-muted-foreground caption-pending leading-relaxed",
+					(fadeOlder || partialPrefix) && "italic",
+				)}
+				style={{
+					fontSize: captionFontSize(textScale),
+					fontFamily: segmentFontFamily(languageCode),
+				}}
+			>
+				{partialPrefix ? `${partialPrefix}“${partialText}”` : partialText}
+			</p>
+		</div>
+	);
+}
+
+function buildLatestCaptionKey(
+	items: readonly CaptionFeedItem[],
+	languageCode: string,
+	showPartial: boolean,
+	partialText: string | undefined,
+): string {
+	const lastItem = items.at(-1);
+
+	const lastDisplayText = lastItem
+		? getSegmentDisplay(lastItem.segment, languageCode).text
+		: "";
+
+	return [
+		items.length,
+		lastItem?.id ?? "",
+		lastDisplayText,
+		showPartial ? (partialText ?? "") : "",
+	].join("\0");
+}
+
+function CaptionFeedHeaderControls({
+	onLoadOlder,
+	canLoadOlder,
+	loadingMore,
+	hasContent,
+	emptyMessage,
+	onBeforeLoadOlder,
+}: {
+	onLoadOlder?: () => void;
+	canLoadOlder: boolean;
+	loadingMore: boolean;
+	hasContent: boolean;
+	emptyMessage?: string;
+	onBeforeLoadOlder: () => void;
+}) {
+	return (
+		<>
+			{onLoadOlder && (canLoadOlder || loadingMore) ? (
+				<Button
+					type="button"
+					tone="secondary"
+					size="sm"
+					className="self-center"
+					disabled={loadingMore}
+					aria-label="Load older captions"
+					onClick={() => {
+						onBeforeLoadOlder();
+						onLoadOlder();
+					}}
+				>
+					{loadingMore ? "Loading older captions…" : "Load older captions"}
+				</Button>
+			) : null}
+			{!hasContent && emptyMessage ? (
+				<p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+					{emptyMessage}
+				</p>
+			) : null}
+			{loadingMore && !onLoadOlder ? (
+				<p className="text-label text-center text-muted-foreground">
+					Loading more…
+				</p>
+			) : null}
+		</>
+	);
+}
+
+function CaptionJumpToLatestButton({
+	visible,
+	className,
+	onClick,
+}: {
+	visible: boolean;
+	className?: string;
+	onClick: () => void;
+}) {
+	if (!visible) return null;
+
+	return (
+		<div
+			className={cn(
+				"pointer-events-none absolute inset-x-0 bottom-4 flex justify-center",
+				className,
+			)}
+		>
+			<Button
+				type="button"
+				round
+				tone="secondary"
+				className="pointer-events-auto"
+				onClick={onClick}
+				aria-label="Jump to latest"
+			>
+				<Icon name="chevron-down" size={16} />
+			</Button>
+		</div>
+	);
+}
+
+type CaptionFeedProps = {
+	items: CaptionFeedItem[];
+	languageCode: string;
+	speakersByBroadcast?: Record<string, BroadcastSpeakerState>;
+	partialText?: string;
+	partialSpeakerLabel?: string;
+	showPartial?: boolean;
+	partialPrefix?: string;
+	textScale?: number;
+	loadingMore?: boolean;
+	emptyMessage?: string;
+	animateEntries?: boolean;
+	bottomAnchored?: boolean;
+	fadeOlder?: boolean;
+	className?: string;
+	jumpButtonClassName?: string;
+	renderItemActions?: (commitId: string) => ReactNode;
+	onLoadOlder?: () => void;
+	canLoadOlder?: boolean;
+};
+
+export function CaptionFeed({
+	items,
+	languageCode,
+	speakersByBroadcast,
+	partialText,
+	partialSpeakerLabel,
+	showPartial = false,
+	partialPrefix,
+	textScale = 1,
+	loadingMore = false,
+	emptyMessage,
+	animateEntries = false,
+	bottomAnchored = false,
+	fadeOlder = false,
+	className,
+	jumpButtonClassName,
+	renderItemActions,
+	onLoadOlder,
+	canLoadOlder = false,
+}: CaptionFeedProps) {
+	const lastItem = items.at(-1);
+
+	const latestKey = buildLatestCaptionKey(
+		items,
+		languageCode,
+		showPartial,
+		partialText,
+	);
+
+	const {
+		scrollRef,
+		contentRef,
+		pinnedToLatest,
+		handleScroll,
+		jumpToLatest,
+		snapshotLayoutForLoadOlder,
+	} = useCaptionFeedScroll({
+		items,
+		loadingMore,
+		languageCode,
+		textScale,
+		latestKey,
+	});
+
+	const hasPartial = showPartial && Boolean(partialText);
+	const hasContent = items.length > 0 || hasPartial || loadingMore;
+
 	const lastResolvedSpeaker = lastItem
-		? resolveItemSpeaker(lastItem)
+		? resolveCaptionItemSpeaker(lastItem, speakersByBroadcast)
 		: undefined;
 
 	return (
@@ -321,125 +567,46 @@ export function CaptionFeed({
 					ref={contentRef}
 					className={cn("flex flex-col gap-4", bottomAnchored && "mt-auto")}
 				>
-					{onLoadOlder && (canLoadOlder || loadingMore) ? (
-						<Button
-							type="button"
-							tone="secondary"
-							size="sm"
-							className="self-center"
-							disabled={loadingMore}
-							aria-label="Load older captions"
-							onClick={() => {
-								const scroll = scrollRef.current;
-
-								if (scroll && previousLayout.current) {
-									previousLayout.current.height = scroll.scrollHeight;
-									previousLayout.current.top = scroll.scrollTop;
-								}
-
-								onLoadOlder();
-							}}
-						>
-							{loadingMore ? "Loading older captions…" : "Load older captions"}
-						</Button>
-					) : null}
-					{!hasContent && emptyMessage ? (
-						<p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
-							{emptyMessage}
-						</p>
-					) : null}
-					{loadingMore && !onLoadOlder ? (
-						<p className="text-label text-center text-muted-foreground">
-							Loading more…
-						</p>
-					) : null}
-					{items.map((item, index) => {
-						const display = getSegmentDisplay(item.segment, languageCode);
-						const speakerLabel = resolveItemSpeaker(item);
-						const previousItem = index > 0 ? items[index - 1] : undefined;
-
-						const previousSpeakerLabel = previousItem
-							? resolveItemSpeaker(previousItem)
-							: undefined;
-
-						const showSpeakerHeader =
-							speakerLabel !== undefined &&
-							speakerLabel !== previousSpeakerLabel;
-
-						return (
-							<div
-								key={item.id}
-								data-caption-id={item.id}
-								className="caption-row"
-							>
-								{showSpeakerHeader ? (
-									<p
-										data-caption-speaker
-										className="mb-0.5 font-mono text-[11px] font-medium tracking-wide text-muted-foreground"
-									>
-										{speakerLabel}
-									</p>
-								) : null}
-								<CaptionLine
-									text={display.text}
-									pending={display.pending}
-									muted={fadeOlder && index < items.length - 1}
-									languageCode={languageCode}
-									textScale={textScale}
-									animate={animateEntries && index === items.length - 1}
-								/>
-								{renderItemActions?.(item.id)}
-							</div>
-						);
-					})}
-					{showPartial && partialText ? (
-						<div>
-							{partialSpeakerLabel &&
-							partialSpeakerLabel !== lastResolvedSpeaker ? (
-								<p
-									data-caption-speaker
-									className="mb-0.5 font-mono text-[11px] font-medium tracking-wide text-muted-foreground"
-								>
-									{partialSpeakerLabel}
-								</p>
-							) : null}
-							<p
-								className={cn(
-									"font-normal text-muted-foreground caption-pending leading-relaxed",
-									(fadeOlder || partialPrefix) && "italic",
-								)}
-								style={{
-									fontSize: captionFontSize(textScale),
-									fontFamily: segmentFontFamily(languageCode),
-								}}
-							>
-								{partialPrefix
-									? `${partialPrefix}“${partialText}”`
-									: partialText}
-							</p>
-						</div>
+					<CaptionFeedHeaderControls
+						onLoadOlder={onLoadOlder}
+						canLoadOlder={canLoadOlder}
+						loadingMore={loadingMore}
+						hasContent={hasContent}
+						emptyMessage={emptyMessage}
+						onBeforeLoadOlder={snapshotLayoutForLoadOlder}
+					/>
+					{items.map((item, index) => (
+						<CaptionFeedRow
+							key={item.id}
+							item={item}
+							previousItem={index > 0 ? items[index - 1] : undefined}
+							isLast={index === items.length - 1}
+							languageCode={languageCode}
+							speakersByBroadcast={speakersByBroadcast}
+							fadeOlder={fadeOlder}
+							textScale={textScale}
+							animateEntries={animateEntries}
+							renderItemActions={renderItemActions}
+						/>
+					))}
+					{hasPartial && partialText ? (
+						<CaptionPartialLine
+							partialText={partialText}
+							partialSpeakerLabel={partialSpeakerLabel}
+							lastResolvedSpeaker={lastResolvedSpeaker}
+							partialPrefix={partialPrefix}
+							fadeOlder={fadeOlder}
+							textScale={textScale}
+							languageCode={languageCode}
+						/>
 					) : null}
 				</div>
 			</div>
-			{!pinnedToLatest && hasContent ? (
-				<div
-					className={cn(
-						"pointer-events-none absolute inset-x-0 bottom-4 flex justify-center",
-						jumpButtonClassName,
-					)}
-				>
-					<Button
-						type="button"
-						round
-						tone="secondary"
-						className="pointer-events-auto"
-						onClick={jumpToLatest}
-						aria-label="Jump to latest"
-					>
-						<Icon name="chevron-down" size={16} />
-					</Button>
-				</div>
-			) : null}
+			<CaptionJumpToLatestButton
+				visible={!pinnedToLatest && hasContent}
+				className={jumpButtonClassName}
+				onClick={jumpToLatest}
+			/>
 		</div>
 	);
 }

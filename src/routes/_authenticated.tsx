@@ -5,7 +5,7 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { PageLoading } from "@/components/loading-states";
 import { api } from "@/convex/_generated/api";
 import { useClientAuth } from "../lib/auth/client";
@@ -32,13 +32,22 @@ export function AuthenticatedLayout() {
 	const navigate = useNavigate();
 	const location = useLocation();
 
+	const handleNavigate = useCallback(
+		(options: {
+			to: "/login";
+			search: { redirect: string };
+			replace: true;
+		}) => {
+			void navigate(options);
+		},
+		[navigate],
+	);
+
 	return (
 		<AuthenticatedView
 			access={access}
 			location={{ pathname: location.pathname, href: location.href }}
-			navigate={(options) => {
-				void navigate(options);
-			}}
+			navigate={handleNavigate}
 		>
 			<Outlet />
 		</AuthenticatedView>

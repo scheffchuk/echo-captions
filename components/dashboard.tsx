@@ -6,10 +6,9 @@ import { lazy, Suspense, useState } from "react";
 import {
 	type BroadcastDisplayState,
 	BroadcastStatusLcd,
-	formatElapsedSeconds,
-	formatLanguageRoute,
 	useBroadcastElapsedSeconds,
 } from "@/components/broadcast-status-pip";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DashboardAccountMenu } from "@/components/dashboard-account-menu";
 import { DashboardSessionMenu } from "@/components/dashboard-session-menu";
 import { EchoWordmark } from "@/components/echo-wordmark";
@@ -19,16 +18,6 @@ import {
 } from "@/components/loading-states";
 import { OperatorChrome } from "@/components/operator-chrome";
 import { SharePanel } from "@/components/share-panel";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -42,6 +31,10 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import {
+	formatElapsedSeconds,
+	formatLanguageRoute,
+} from "@/lib/broadcast-status";
 import { getPublicConvexError } from "@/lib/expected-errors";
 import { getCommonLanguageName } from "@/lib/languages";
 import { setCachedSessionId } from "@/lib/session-id-cache";
@@ -288,6 +281,151 @@ function IdleSessionRow({
 	);
 }
 
+function partitionDashboardSessions(
+	sessions: readonly DashboardSession[] | null | undefined,
+	searchQuery: string,
+) {
+	const liveSessions: DashboardSession[] = [];
+	const allIdleSessions: DashboardSession[] = [];
+	const filteredIdleSessions: DashboardSession[] = [];
+
+	if (!sessions) {
+		return { liveSessions, allIdleSessions, filteredIdleSessions };
+	}
+
+	for (const session of sortSessions(sessions)) {
+		if (session.isLive) {
+			liveSessions.push(session);
+		} else {
+			allIdleSessions.push(session);
+
+			if (matchesQuery(session, searchQuery)) {
+				filteredIdleSessions.push(session);
+			}
+		}
+	}
+
+	return { liveSessions, allIdleSessions, filteredIdleSessions };
+}
+
+function IdleSessionsSection({
+	filteredIdleSessions,
+	searchQuery,
+	onSearchQueryChange,
+	deletingSessionId,
+	onFetchTranscript,
+	onRequestDelete,
+}: {
+	filteredIdleSessions: readonly DashboardSession[];
+	searchQuery: string;
+	onSearchQueryChange: (value: string) => void;
+	deletingSessionId: Id<"sessions"> | null;
+	onFetchTranscript: (sessionId: Id<"sessions">) => Promise<string>;
+	onRequestDelete: (session: { id: Id<"sessions">; title: string }) => void;
+}) {
+	const hasNoMatches =
+		filteredIdleSessions.length === 0 && searchQuery.trim().length > 0;
+
+	return (
+		<div className="space-y-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<h2 data-kit="label" className="text-muted-foreground">
+					Past &amp; upcoming
+				</h2>
+				<div className="w-full sm:max-w-xs">
+					<InputGroup>
+						<InputGroupAddon>
+							<Icon name="search" size={14} />
+						</InputGroupAddon>
+						<Input
+							type="search"
+							value={searchQuery}
+							onValueChange={onSearchQueryChange}
+							placeholder="Search…"
+							aria-label="Search events"
+						/>
+						<InputClear aria-label="Clear search" className="mr-1.5" />
+					</InputGroup>
+				</div>
+			</div>
+
+			{hasNoMatches ? (
+				<p className="font-mono text-xs text-muted-foreground">No matches.</p>
+			) : (
+				<>
+					<div className="flex flex-col gap-2.5">
+						{filteredIdleSessions.map((session) => (
+							<IdleSessionRow
+								key={session._id}
+								session={session}
+								deleting={deletingSessionId === session._id}
+								onCopyTranscript={() => onFetchTranscript(session._id)}
+								onDelete={() =>
+									onRequestDelete({
+										id: session._id,
+										title: session.title,
+									})
+								}
+							/>
+						))}
+					</div>
+					<p className="font-mono text-[11px] text-muted-foreground">
+						··· holds share link, copy transcript and delete.
+					</p>
+				</>
+			)}
+		</div>
+	);
+}
+
+function DashboardSessionsList({
+	sessions,
+	searchQuery,
+	onSearchQueryChange,
+	deletingSessionId,
+	onFetchTranscript,
+	onRequestDelete,
+}: {
+	sessions: readonly DashboardSession[] | null | undefined;
+	searchQuery: string;
+	onSearchQueryChange: (value: string) => void;
+	deletingSessionId: Id<"sessions"> | null;
+	onFetchTranscript: (sessionId: Id<"sessions">) => Promise<string>;
+	onRequestDelete: (session: { id: Id<"sessions">; title: string }) => void;
+}) {
+	if (sessions === undefined) return <SessionGridSkeleton />;
+
+	if (sessions === null) return null;
+
+	if (sessions.length === 0) return <DashboardEmptyState />;
+
+	const { liveSessions, allIdleSessions, filteredIdleSessions } =
+		partitionDashboardSessions(sessions, searchQuery);
+
+	return (
+		<>
+			{liveSessions.length > 0 ? (
+				<div className="space-y-4">
+					{liveSessions.map((session) => (
+						<LiveLaunchpad key={session._id} session={session} />
+					))}
+				</div>
+			) : null}
+
+			{allIdleSessions.length > 0 ? (
+				<IdleSessionsSection
+					filteredIdleSessions={filteredIdleSessions}
+					searchQuery={searchQuery}
+					onSearchQueryChange={onSearchQueryChange}
+					deletingSessionId={deletingSessionId}
+					onFetchTranscript={onFetchTranscript}
+					onRequestDelete={onRequestDelete}
+				/>
+			) : null}
+		</>
+	);
+}
+
 export function DashboardView({
 	sessions,
 	onChangePassword,
@@ -327,25 +465,6 @@ export function DashboardView({
 		setShareOpen(true);
 	};
 
-	const sortedSessions = sessions ? sortSessions(sessions) : undefined;
-	const liveSessions: DashboardSession[] = [];
-	const allIdleSessions: DashboardSession[] = [];
-	const filteredIdleSessions: DashboardSession[] = [];
-
-	if (sortedSessions) {
-		for (const session of sortedSessions) {
-			if (session.isLive) {
-				liveSessions.push(session);
-			} else {
-				allIdleSessions.push(session);
-
-				if (matchesQuery(session, searchQuery)) {
-					filteredIdleSessions.push(session);
-				}
-			}
-		}
-	}
-
 	const confirmDelete = async () => {
 		if (!sessionToDelete) return;
 
@@ -382,79 +501,14 @@ export function DashboardView({
 			<main className="p-4 md:p-8">
 				<div className="mx-auto max-w-[960px] space-y-8">
 					<section className="min-w-0 space-y-8">
-						{sessions === undefined ? (
-							<SessionGridSkeleton />
-						) : sessions === null ? null : sessions.length === 0 ? (
-							<DashboardEmptyState />
-						) : (
-							<>
-								{liveSessions.length > 0 ? (
-									<div className="space-y-4">
-										{liveSessions.map((session) => (
-											<LiveLaunchpad key={session._id} session={session} />
-										))}
-									</div>
-								) : null}
-
-								{allIdleSessions.length > 0 ? (
-									<div className="space-y-4">
-										<div className="flex flex-wrap items-center justify-between gap-3">
-											<h2 data-kit="label" className="text-muted-foreground">
-												Past &amp; upcoming
-											</h2>
-											<div className="w-full sm:max-w-xs">
-												<InputGroup>
-													<InputGroupAddon>
-														<Icon name="search" size={14} />
-													</InputGroupAddon>
-													<Input
-														type="search"
-														value={searchQuery}
-														onValueChange={(value) => setSearchQuery(value)}
-														placeholder="Search…"
-														aria-label="Search events"
-													/>
-													<InputClear
-														aria-label="Clear search"
-														className="mr-1.5"
-													/>
-												</InputGroup>
-											</div>
-										</div>
-
-										{filteredIdleSessions.length === 0 && searchQuery.trim() ? (
-											<p className="font-mono text-xs text-muted-foreground">
-												No matches.
-											</p>
-										) : (
-											<>
-												<div className="flex flex-col gap-2.5">
-													{filteredIdleSessions.map((session) => (
-														<IdleSessionRow
-															key={session._id}
-															session={session}
-															deleting={deletingSessionId === session._id}
-															onCopyTranscript={() =>
-																onFetchTranscript(session._id)
-															}
-															onDelete={() =>
-																setSessionToDelete({
-																	id: session._id,
-																	title: session.title,
-																})
-															}
-														/>
-													))}
-												</div>
-												<p className="font-mono text-[11px] text-muted-foreground">
-													··· holds share link, copy transcript and delete.
-												</p>
-											</>
-										)}
-									</div>
-								) : null}
-							</>
-						)}
+						<DashboardSessionsList
+							sessions={sessions}
+							searchQuery={searchQuery}
+							onSearchQueryChange={setSearchQuery}
+							deletingSessionId={deletingSessionId}
+							onFetchTranscript={onFetchTranscript}
+							onRequestDelete={setSessionToDelete}
+						/>
 					</section>
 				</div>
 
@@ -491,40 +545,25 @@ export function DashboardView({
 					</Suspense>
 				) : null}
 
-				<AlertDialog
+				<ConfirmDialog
 					open={sessionToDelete !== null}
 					onOpenChange={(open) => {
 						if (!open && deletingSessionId === null) {
 							setSessionToDelete(null);
 						}
 					}}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Delete event</AlertDialogTitle>
-							<AlertDialogDescription>
-								{sessionToDelete
-									? `This deletes "${sessionToDelete.title}" and all captions. You can't undo this.`
-									: "You can't undo this."}
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel disabled={deletingSessionId !== null}>
-								Cancel
-							</AlertDialogCancel>
-							<AlertDialogAction
-								tone="danger"
-								disabled={deletingSessionId !== null}
-								onClick={(event) => {
-									event.preventDefault();
-									void confirmDelete();
-								}}
-							>
-								{deletingSessionId ? "Deleting…" : "Delete"}
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
+					title="Delete event"
+					description={
+						sessionToDelete
+							? `This deletes "${sessionToDelete.title}" and all captions. You can't undo this.`
+							: "You can't undo this."
+					}
+					cancelLabel="Cancel"
+					confirmLabel={deletingSessionId ? "Deleting…" : "Delete"}
+					disabled={deletingSessionId !== null}
+					preventCloseOnConfirm
+					onConfirm={() => void confirmDelete()}
+				/>
 			</main>
 		</OperatorChrome>
 	);
