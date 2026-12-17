@@ -5,3 +5,7 @@ export function getViewerUrl(slug: string) {
 
 	return `${window.location.origin}/view/${slug}`;
 }
+
+export function formatViewerUrlDisplay(url: string): string {
+	return url.replace(/^https?:\/\//, "");
+}

@@ -50,6 +50,177 @@ function pairLabel(
 	return getCommonLanguageName(pair[0]);
 }
 
+function AudienceLanguageMenu({
+	languages,
+	pair,
+	canPickTwo,
+	pickingTranslation,
+	onSetPickingTranslation,
+	onSelectPrimary,
+	onSelectTranslation,
+	onHideTranslation,
+}: {
+	languages: string[];
+	pair: LanguagePair;
+	canPickTwo: boolean;
+	pickingTranslation: boolean;
+	onSetPickingTranslation: (picking: boolean) => void;
+	onSelectPrimary: (code: string) => void;
+	onSelectTranslation: (code: string) => void;
+	onHideTranslation: () => void;
+}) {
+	if (pickingTranslation) {
+		const translationChoices = languages.filter((code) => code !== pair[0]);
+
+		return (
+			<div className="flex flex-col gap-1">
+				<p data-kit="label" className="px-2 py-1 text-muted-foreground">
+					Also show
+				</p>
+				{translationChoices.map((code) => (
+					<button
+						key={code}
+						type="button"
+						onClick={() => onSelectTranslation(code)}
+						className="flex min-h-10 items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-foreground hover:bg-primary hover:text-primary-foreground"
+					>
+						{getCommonLanguageName(code)}
+					</button>
+				))}
+				<button
+					type="button"
+					onClick={() => onSetPickingTranslation(false)}
+					className="mt-1 min-h-10 px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
+				>
+					Back
+				</button>
+			</div>
+		);
+	}
+
+	const isDual = pair.length === 2;
+
+	return (
+		<div className="flex flex-col gap-1">
+			<p data-kit="label" className="px-2 py-1 text-muted-foreground">
+				Your language
+			</p>
+			{languages.map((code) => {
+				const isPrimary = pair[0] === code;
+
+				return (
+					<button
+						key={code}
+						type="button"
+						onClick={() => onSelectPrimary(code)}
+						className={cn(
+							"flex min-h-10 items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider hover:bg-primary hover:text-primary-foreground",
+							isPrimary && "bg-foreground text-background",
+						)}
+					>
+						<span className="flex size-4 items-center justify-center">
+							{isPrimary ? <Icon name="check" size={12} /> : null}
+						</span>
+						{getCommonLanguageName(code)}
+					</button>
+				);
+			})}
+			{canPickTwo ? (
+				<div className="mt-1 space-y-1 pt-1">
+					<Separator />
+					{isDual ? (
+						<button
+							type="button"
+							onClick={onHideTranslation}
+							className="flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-foreground"
+						>
+							Hide {getCommonLanguageName(pair[1])}
+						</button>
+					) : (
+						<button
+							type="button"
+							onClick={() => onSetPickingTranslation(true)}
+							className="flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-foreground hover:bg-accent"
+						>
+							Show translation too
+						</button>
+					)}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function PairLanguageMenu({
+	languages,
+	selected,
+	canPickTwo,
+	onToggle,
+}: {
+	languages: string[];
+	selected: readonly string[];
+	canPickTwo: boolean;
+	onToggle: (code: string) => void;
+}) {
+	const selectedSet = new Set(selected);
+
+	return (
+		<>
+			{canPickTwo ? (
+				<p
+					data-kit="label"
+					className="mb-1 whitespace-nowrap px-2 py-1 text-muted-foreground"
+				>
+					Choose up to 2 languages
+				</p>
+			) : null}
+			<div className="flex flex-col gap-1">
+				{languages.map((code) => {
+					const isSelected = selectedSet.has(code);
+
+					return (
+						<button
+							key={code}
+							type="button"
+							onClick={() => onToggle(code)}
+							className={cn(
+								"flex items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider hover:bg-primary hover:text-primary-foreground",
+								isSelected && "bg-foreground text-background",
+							)}
+						>
+							<span className="flex size-4 items-center justify-center">
+								{isSelected ? <Icon name="check" size={12} /> : null}
+							</span>
+							{getCommonLanguageName(code)}
+						</button>
+					);
+				})}
+			</div>
+		</>
+	);
+}
+
+function nextToggledPair(
+	selected: readonly string[],
+	code: string,
+	canPickTwo: boolean,
+): { pair: LanguagePair; shouldClose: boolean } | null {
+	if (!canPickTwo) return { pair: [code], shouldClose: true };
+
+	if (selected.includes(code)) {
+		const next = selected.filter((item) => item !== code);
+
+		if (next.length === 0) return null;
+
+		return {
+			pair: next.length === 2 ? [next[0], next[1]] : [next[0]],
+			shouldClose: false,
+		};
+	}
+
+	return { pair: [selected[0], code], shouldClose: true };
+}
+
 export function LanguagePairPicker({
 	languages,
 	pair,
@@ -76,35 +247,14 @@ export function LanguagePairPicker({
 	const [pickingTranslation, setPickingTranslation] = useState(false);
 	const selected = pair.length === 2 ? pair : [pair[0]];
 	const canPickTwo = languages.length >= MAX_DISPLAY_LANGUAGES;
-	const isDual = pair.length === 2;
-	const translationChoices = languages.filter((code) => code !== pair[0]);
 
 	const toggleLanguage = (code: string) => {
-		if (!canPickTwo) {
-			onChange([code]);
-			setOpen(false);
+		const result = nextToggledPair(selected, code, canPickTwo);
 
-			return;
-		}
+		if (!result) return;
+		onChange(result.pair);
 
-		if (selected.includes(code)) {
-			const next = selected.filter((item) => item !== code);
-
-			if (next.length === 0) return;
-			onChange(next.length === 2 ? [next[0], next[1]] : [next[0]]);
-
-			return;
-		}
-
-		if (selected.length === 1) {
-			onChange([selected[0], code]);
-			setOpen(false);
-
-			return;
-		}
-
-		onChange([selected[0], code]);
-		setOpen(false);
+		if (result.shouldClose) setOpen(false);
 	};
 
 	const selectAudienceLanguage = (code: string) => {
@@ -161,113 +311,23 @@ export function LanguagePairPicker({
 					{mode === "audience" ? "Choose language" : "Display languages"}
 				</PopoverTitle>
 				{mode === "audience" ? (
-					<div className="flex flex-col gap-1">
-						{pickingTranslation ? (
-							<>
-								<p data-kit="label" className="px-2 py-1 text-muted-foreground">
-									Also show
-								</p>
-								{translationChoices.map((code) => (
-									<button
-										key={code}
-										type="button"
-										onClick={() => selectTranslation(code)}
-										className="flex min-h-10 items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-foreground hover:bg-primary hover:text-primary-foreground"
-									>
-										{getCommonLanguageName(code)}
-									</button>
-								))}
-								<button
-									type="button"
-									onClick={() => setPickingTranslation(false)}
-									className="mt-1 min-h-10 px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
-								>
-									Back
-								</button>
-							</>
-						) : (
-							<>
-								<p data-kit="label" className="px-2 py-1 text-muted-foreground">
-									Your language
-								</p>
-								{languages.map((code) => {
-									const isPrimary = pair[0] === code;
-
-									return (
-										<button
-											key={code}
-											type="button"
-											onClick={() => selectAudienceLanguage(code)}
-											className={cn(
-												"flex min-h-10 items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider hover:bg-primary hover:text-primary-foreground",
-												isPrimary && "bg-foreground text-background",
-											)}
-										>
-											<span className="flex size-4 items-center justify-center">
-												{isPrimary ? <Icon name="check" size={12} /> : null}
-											</span>
-											{getCommonLanguageName(code)}
-										</button>
-									);
-								})}
-								{canPickTwo ? (
-									<div className="mt-1 space-y-1 pt-1">
-										<Separator />
-										{isDual ? (
-											<button
-												type="button"
-												onClick={hideTranslation}
-												className="flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:bg-accent hover:text-foreground"
-											>
-												Hide {getCommonLanguageName(pair[1])}
-											</button>
-										) : (
-											<button
-												type="button"
-												onClick={() => setPickingTranslation(true)}
-												className="flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-left font-mono text-xs uppercase tracking-wider text-foreground hover:bg-accent"
-											>
-												Show translation too
-											</button>
-										)}
-									</div>
-								) : null}
-							</>
-						)}
-					</div>
+					<AudienceLanguageMenu
+						languages={languages}
+						pair={pair}
+						canPickTwo={canPickTwo}
+						pickingTranslation={pickingTranslation}
+						onSetPickingTranslation={setPickingTranslation}
+						onSelectPrimary={selectAudienceLanguage}
+						onSelectTranslation={selectTranslation}
+						onHideTranslation={hideTranslation}
+					/>
 				) : (
-					<>
-						{canPickTwo && (
-							<p
-								data-kit="label"
-								className="mb-1 whitespace-nowrap px-2 py-1 text-muted-foreground"
-							>
-								Choose up to 2 languages
-							</p>
-						)}
-						<div className="flex flex-col gap-1">
-							{languages.map((code) => {
-								const isSelected = selected.includes(code);
-
-								return (
-									<button
-										key={code}
-										type="button"
-										onClick={() => toggleLanguage(code)}
-										className={cn(
-											"flex items-center gap-2 whitespace-nowrap rounded-sm px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider hover:bg-primary hover:text-primary-foreground",
-											isSelected && "bg-foreground text-background",
-										)}
-									>
-										<span className="flex size-4 items-center justify-center">
-											{isSelected ? <Icon name="check" size={12} /> : null}
-										</span>
-										{getCommonLanguageName(code)}
-									</button>
-								);
-							})}
-						</div>
-					</>
+					<PairLanguageMenu
+						languages={languages}
+						selected={selected}
+						canPickTwo={canPickTwo}
+						onToggle={toggleLanguage}
+					/>
 				)}
 			</PopoverContent>
 		</Popover>

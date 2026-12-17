@@ -509,9 +509,11 @@ async function deleteSessionChildPage(
 	sessionId: Id<"sessions">,
 	rows: ReadonlyArray<{ _id: Id<SessionChildTable> }>,
 ): Promise<boolean> {
-	for (const row of rows.slice(0, SESSION_DELETE_BATCH_SIZE)) {
-		await ctx.db.delete(row._id);
-	}
+	await Promise.all(
+		rows
+			.slice(0, SESSION_DELETE_BATCH_SIZE)
+			.map((row) => ctx.db.delete(row._id)),
+	);
 
 	if (rows.length <= SESSION_DELETE_BATCH_SIZE) return false;
 

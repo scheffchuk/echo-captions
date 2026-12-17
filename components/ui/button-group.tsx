@@ -15,20 +15,19 @@ type Part = { label: string; content: React.ReactNode; onPress: () => void; repe
 // 80ms after 380ms held; keys are left to the button, one press each.
 function RepeatPart({ part }: { part: Part }) {
   const el = React.useRef<HTMLButtonElement>(null)
-  const latest = React.useRef(part)
-  latest.current = part
+  const onStepPress = React.useEffectEvent((count: number) => {
+    // Each repeat while held is felt, like a key auto-repeating; the
+    // press itself is felt from its click.
+    if (count > 1) haptic("selection")
+    part.onPress()
+  })
   React.useEffect(
     () =>
       bindRepeat(el.current!, {
         delay: 380,
         repeat: 80,
         keys: [],
-        onStep: ({ count }) => {
-          // Each repeat while held is felt, like a key auto-repeating; the
-          // press itself is felt from its click.
-          if (count > 1) haptic("selection")
-          latest.current.onPress()
-        },
+        onStep: ({ count }) => onStepPress(count),
       }),
     [],
   )

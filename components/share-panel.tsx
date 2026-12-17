@@ -1,16 +1,12 @@
+import { Predicate } from "effect";
 import { Copy, Maximize2, QrCode } from "lucide-react";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
-import { getViewerUrl } from "@/lib/viewer-url";
-
-export function formatViewerUrlDisplay(url: string): string {
-	return url.replace(/^https?:\/\//, "");
-}
+import { formatViewerUrlDisplay, getViewerUrl } from "@/lib/viewer-url";
 
 function useResolvedViewerUrl(slug: string): string {
 	const [viewerUrl, setViewerUrl] = useState(`/view/${slug}`);
@@ -35,66 +31,95 @@ export function ProjectQrOverlay({
 	displayUrl: string;
 	eventTitle?: string;
 }) {
+	const dialogRef = useRef<HTMLDialogElement>(null);
+	const handleClose = useEffectEvent(onClose);
+
 	useEffect(() => {
-		if (!open) return;
+		const dialog = dialogRef.current;
 
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				event.preventDefault();
-				onClose();
+		if (!dialog) return;
+
+		if (open) {
+			if (!dialog.open) {
+				if (Predicate.isFunction(dialog.showModal)) {
+					dialog.showModal();
+				} else {
+					dialog.setAttribute("open", "");
+				}
 			}
-		};
 
-		window.addEventListener("keydown", handleKeyDown);
+			const handleKeyDown = (event: KeyboardEvent) => {
+				if (event.key === "Escape") {
+					event.preventDefault();
+					handleClose();
+				}
+			};
 
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [open, onClose]);
+			const handleBackdropClick = (event: MouseEvent) => {
+				if (event.target === dialog) {
+					handleClose();
+				}
+			};
 
-	if (!open || typeof document === "undefined") return null;
+			window.addEventListener("keydown", handleKeyDown);
+			dialog.addEventListener("click", handleBackdropClick);
 
-	return createPortal(
-		<div
-			role="dialog"
-			aria-modal="true"
+			return () => {
+				window.removeEventListener("keydown", handleKeyDown);
+				dialog.removeEventListener("click", handleBackdropClick);
+			};
+		}
+
+		if (dialog.open) {
+			if (Predicate.isFunction(dialog.close)) {
+				dialog.close();
+			} else {
+				dialog.removeAttribute("open");
+			}
+		}
+	}, [open]);
+
+	if (!open) return null;
+
+	return (
+		<dialog
+			ref={dialogRef}
 			aria-label={
 				eventTitle
 					? `Projected QR code for ${eventTitle}`
 					: "Projected audience QR code"
 			}
 			data-project-qr-overlay
-			onClick={onClose}
-			onKeyDown={(event) => {
-				if (
-					event.key === "Escape" ||
-					event.key === "Enter" ||
-					event.key === " "
-				) {
-					event.preventDefault();
-					onClose();
-				}
+			onCancel={(event) => {
+				event.preventDefault();
+				onClose();
 			}}
-			tabIndex={-1}
-			className="fixed inset-0 z-80 flex cursor-pointer flex-col items-center justify-center gap-6 bg-[#fbfbf9] p-6 text-center text-[#141413] normal-case sm:p-10"
+			className="fixed inset-0 z-80 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-[#fbfbf9] p-0 text-[#141413] normal-case backdrop:bg-[#fbfbf9]"
 		>
-			{eventTitle ? (
-				<p className="max-w-2xl font-sans text-xl font-medium tracking-tight text-[#141413] sm:text-3xl">
-					{eventTitle}
-				</p>
-			) : null}
+			<button
+				type="button"
+				onClick={onClose}
+				className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-6 p-6 text-center sm:p-10"
+			>
+				{eventTitle ? (
+					<p className="max-w-2xl font-sans text-xl font-medium tracking-tight text-[#141413] sm:text-3xl">
+						{eventTitle}
+					</p>
+				) : null}
 
-			<div className="rounded-2xl border border-[#dad8d2] bg-white p-5 shadow-lg sm:p-7">
-				<LazyQRCode value={viewerUrl} size={280} />
-			</div>
+				<span className="rounded-2xl border border-[#dad8d2] bg-white p-5 shadow-lg sm:p-7">
+					<LazyQRCode value={viewerUrl} size={280} />
+				</span>
 
-			<p className="max-w-full break-all font-mono text-base font-medium tracking-tight text-[#141413] sm:text-2xl">
-				{displayUrl}
-			</p>
+				<span className="max-w-full break-all font-mono text-base font-medium tracking-tight text-[#141413] sm:text-2xl">
+					{displayUrl}
+				</span>
 
-			<p className="font-mono text-xs text-[#64635e]">
-				Tap anywhere or press Esc to close
-			</p>
-		</div>,
-		document.body,
+				<span className="font-mono text-xs text-[#64635e]">
+					Tap anywhere or press Esc to close
+				</span>
+			</button>
+		</dialog>
 	);
 }
 

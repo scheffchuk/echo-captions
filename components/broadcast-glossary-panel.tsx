@@ -1,18 +1,9 @@
 import { useMutation } from "convex/react";
 import { BookText } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { TranslationMappingsField } from "@/components/translation-mappings-field";
 import { Alert } from "@/components/ui/alert";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -116,71 +107,59 @@ export function BroadcastGlossaryPanelView({
 		onOpenChangeProp?.(next);
 	};
 
-	const hydrateCurrentDraft = () =>
-		hydrateTranslationMappingDraft(
+	const hydratedDraft = useMemo(() => {
+		let index = 0;
+
+		return hydrateTranslationMappingDraft(
 			initialMappings,
 			initialRevisionId ?? null,
-			browserIdFactory,
+			() => `${initialRevisionId ?? "base"}-${index++}`,
 		);
+	}, [initialMappings, initialRevisionId]);
 
-	const [draft, setDraft] = useState<TranslationMappingDraft>(() =>
-		hydrateCurrentDraft(),
-	);
+	const [draft, setDraft] = useState<TranslationMappingDraft | null>(null);
 
-	const wasOpenRef = useRef(false);
+	const activeDraft = useMemo(() => {
+		if (!open || !draft) return hydratedDraft;
+		let index = 0;
 
-	useEffect(() => {
-		if (!open) {
-			wasOpenRef.current = false;
-
-			return;
-		}
-
-		if (!wasOpenRef.current) {
-			setDraft(
-				hydrateTranslationMappingDraft(
-					initialMappings,
-					initialRevisionId ?? null,
-					browserIdFactory,
-				),
-			);
-			wasOpenRef.current = true;
-
-			return;
-		}
-
-		setDraft((current) =>
-			reconcileTranslationMappingDraft(
-				current,
-				initialMappings,
-				initialRevisionId ?? null,
-				browserIdFactory,
-				audienceCodes,
-			),
+		return reconcileTranslationMappingDraft(
+			draft,
+			initialMappings,
+			initialRevisionId ?? null,
+			() => `${initialRevisionId ?? "base"}-${index++}`,
+			audienceCodes,
 		);
-	}, [open, initialMappings, initialRevisionId, audienceCodes]);
+	}, [
+		open,
+		draft,
+		hydratedDraft,
+		initialMappings,
+		initialRevisionId,
+		audienceCodes,
+	]);
 
-	const projection = projectTranslationMappingDraft(draft, audienceCodes);
+	const projection = projectTranslationMappingDraft(activeDraft, audienceCodes);
 
 	const issues = projection.ok ? [] : projection.issues;
 
 	const isDirty = isTranslationMappingDraftDirty(
-		draft,
+		activeDraft,
 		audienceCodes,
 		projection,
 	);
 
-	const conflict = draft.conflict;
+	const conflict = activeDraft.conflict;
 
 	const discardAndClose = () => {
-		setDraft(hydrateCurrentDraft());
+		setDraft(null);
 		setDiscardOpen(false);
 		setOpen(false);
 	};
 
 	const handleOpenChange = (next: boolean) => {
 		if (next) {
-			setDraft(hydrateCurrentDraft());
+			setDraft(null);
 			setOpen(true);
 
 			return;
@@ -192,11 +171,12 @@ export function BroadcastGlossaryPanelView({
 			return;
 		}
 
+		setDraft(null);
 		setOpen(false);
 	};
 
 	const reload = () => {
-		setDraft(hydrateCurrentDraft());
+		setDraft(null);
 	};
 
 	const save = async () => {
@@ -212,15 +192,16 @@ export function BroadcastGlossaryPanelView({
 			await updateTranslationMappings({
 				sessionId,
 				translationMappings: input.mappings,
-				expectedRevisionId: draft.baseRevisionId,
+				expectedRevisionId: activeDraft.baseRevisionId,
 			});
 			toast.success("Glossary saved");
+			setDraft(null);
 			setOpen(false);
 		} catch (error) {
 			const failure = getPublicConvexError(error, "Couldn't save glossary");
 
 			if (failure.code === "mapping_revision_conflict") {
-				setDraft((current) => markTranslationMappingDraftConflict(current));
+				setDraft(markTranslationMappingDraftConflict(activeDraft));
 				toast.error("Glossary changed elsewhere. Reload it before saving.");
 
 				return;
@@ -278,10 +259,10 @@ export function BroadcastGlossaryPanelView({
 					{open ? (
 						<TranslationMappingsField
 							key={sessionId}
-							mappings={draft.rows}
+							mappings={activeDraft.rows}
 							audienceCodes={audienceCodes}
 							issues={issues}
-							onChange={(rows) => setDraft((current) => ({ ...current, rows }))}
+							onChange={(rows) => setDraft({ ...activeDraft, rows })}
 							disabled={saving}
 							idFactory={browserIdFactory}
 						/>
@@ -328,22 +309,15 @@ export function BroadcastGlossaryPanelView({
 				</DialogContent>
 			</Dialog>
 
-			<AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Discard glossary changes?</AlertDialogTitle>
-						<AlertDialogDescription>
-							You have unsaved terms. Closing discards them.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Keep editing</AlertDialogCancel>
-						<AlertDialogAction tone="danger" onClick={discardAndClose}>
-							Discard
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			<ConfirmDialog
+				open={discardOpen}
+				onOpenChange={setDiscardOpen}
+				title="Discard glossary changes?"
+				description="You have unsaved terms. Closing discards them."
+				cancelLabel="Keep editing"
+				confirmLabel="Discard"
+				onConfirm={discardAndClose}
+			/>
 		</>
 	);
 }

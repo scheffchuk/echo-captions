@@ -1,7 +1,8 @@
 import { createToaster } from "@ui-sdk/react/toast"
-import { notify, Toasts } from "@/components/ui/toaster"
 
+// One toaster for the whole site, so any part can report something, like a
+// copy, through `notify` / `toast`. `Toasts` renders it once, at the root.
+const notify = createToaster()
 const toast = notify
-const Toaster = Toasts
 
-export { createToaster, Toaster, toast }
+export { createToaster, notify, toast }

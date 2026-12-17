@@ -102,4 +102,4 @@ function Calendar({
   )
 }
 
-export { Calendar, dateToIsoDate, isoDateToDate }
+export { Calendar }

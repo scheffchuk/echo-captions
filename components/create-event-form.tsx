@@ -552,6 +552,25 @@ function StepEventDetails({ form }: { form: CreateEventFormApi }) {
 	);
 }
 
+const LONG_MONTH_NAMES = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+] as const;
+
+function formatEventDateLabel(date: Date): string {
+	return `${LONG_MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
+
 function EventDateField({
 	name,
 	value,
@@ -579,9 +598,7 @@ function EventDateField({
 				>
 					<Icon name="calendar" size={14} />
 					{value ? (
-						value.toLocaleDateString(undefined, {
-							dateStyle: "long",
-						})
+						formatEventDateLabel(value)
 					) : (
 						<span className="opacity-60">Pick a date</span>
 					)}

@@ -255,13 +255,15 @@ export function useRealtimeConnection({
 		timeoutId: number;
 	} | null>(null);
 
-	sessionIdRef.current = sessionId;
-	onCommitRef.current = onCommit;
-	onCommitMetadataRef.current = onCommitMetadata;
-	onSpeakersUpdateRef.current = onSpeakersUpdate;
-	onErrorRef.current = onError;
-	onWarningRef.current = onWarning;
-	connectConfigRef.current = connectConfig;
+	useEffect(() => {
+		sessionIdRef.current = sessionId;
+		onCommitRef.current = onCommit;
+		onCommitMetadataRef.current = onCommitMetadata;
+		onSpeakersUpdateRef.current = onSpeakersUpdate;
+		onErrorRef.current = onError;
+		onWarningRef.current = onWarning;
+		connectConfigRef.current = connectConfig;
+	});
 
 	const createHandlers = (
 		generation: number,
@@ -1044,12 +1046,14 @@ export function useRealtimeConnection({
 	};
 
 	const scribeRef = useRef(scribe);
-	scribeRef.current = scribe;
-
 	const createHandlersRef = useRef(createHandlers);
-	createHandlersRef.current = createHandlers;
 	const registerHandlersRef = useRef(registerHandlers);
-	registerHandlersRef.current = registerHandlers;
+
+	useEffect(() => {
+		scribeRef.current = scribe;
+		createHandlersRef.current = createHandlers;
+		registerHandlersRef.current = registerHandlers;
+	});
 
 	const disconnect = useCallback((): Promise<void> => {
 		if (disconnectPromiseRef.current) return disconnectPromiseRef.current;

@@ -32,18 +32,8 @@ function DateSetter({
   onValueChange?: (value: string) => void
   label?: string
 }) {
-  const [date, setDate] = React.useState(() => parse(value ?? defaultValue ?? "2026-01-01"))
-  // A controlled value moves the fields when it changes from outside.
-  React.useEffect(() => {
-    if (value && value !== format(date)) setDate(parse(value))
-  }, [value])
-  const reported = React.useRef(format(date))
-  React.useEffect(() => {
-    const next = format(date)
-    if (next === reported.current) return
-    reported.current = next
-    onValueChange?.(next)
-  }, [date])
+  const [uncontrolledDate, setUncontrolledDate] = React.useState(() => parse(defaultValue ?? "2026-01-01"))
+  const date = value !== undefined ? parse(value) : uncontrolledDate
   const [active, setActive] = React.useState<Field>("day")
   const [turn, setTurn] = React.useState(0)
   const spins = React.useRef<Record<Field, HTMLSpanElement | null>>({ year: null, month: null, day: null })
@@ -52,13 +42,14 @@ function DateSetter({
   const step = (by: number, field = active) => {
     haptic("selection")
     setTurn((t) => t + by * 15)
-    setDate((current) => {
-      let { year, month, day } = current
-      if (field === "year") year = Math.min(2099, Math.max(1970, year + by))
-      if (field === "month") month = (month + by + 12) % 12
-      if (field === "day") day = ((day - 1 + by + daysIn(year, month)) % daysIn(year, month)) + 1
-      return { year, month, day: Math.min(day, daysIn(year, month)) }
-    })
+    let { year, month, day } = date
+    if (field === "year") year = Math.min(2099, Math.max(1970, year + by))
+    if (field === "month") month = (month + by + 12) % 12
+    if (field === "day") day = ((day - 1 + by + daysIn(year, month)) % daysIn(year, month)) + 1
+    const nextDate = { year, month, day: Math.min(day, daysIn(year, month)) }
+    if (value === undefined) setUncontrolledDate(nextDate)
+    const nextFormatted = format(nextDate)
+    if (nextFormatted !== format(date)) onValueChange?.(nextFormatted)
   }
 
   const advance = () => {
@@ -165,6 +156,12 @@ function DateSetter({
           }
         }}
         onPointerUp={() => {
+          wheel.current = null
+        }}
+        onPointerCancel={() => {
+          wheel.current = null
+        }}
+        onLostPointerCapture={() => {
           wheel.current = null
         }}
       >

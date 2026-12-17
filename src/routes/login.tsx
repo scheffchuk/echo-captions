@@ -1,6 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Predicate } from "effect";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+	type FormEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { EchoWordmark } from "@/components/echo-wordmark";
 import { PageLoading } from "@/components/loading-states";
 import { OperatorChrome } from "@/components/operator-chrome";
@@ -32,14 +38,15 @@ export function LoginPage() {
 	const { redirect } = Route.useSearch();
 	const auth = useOperatorAuth();
 
+	const handleNavigate = useCallback(
+		(options: { href: string }) => {
+			void navigate(options);
+		},
+		[navigate],
+	);
+
 	return (
-		<LoginView
-			redirect={redirect}
-			navigate={(options) => {
-				void navigate(options);
-			}}
-			auth={auth}
-		/>
+		<LoginView redirect={redirect} navigate={handleNavigate} auth={auth} />
 	);
 }
 
@@ -116,6 +123,94 @@ function OperatorAccessDenied({
 	);
 }
 
+function getLoginFormCopy(creating: boolean, isSubmitting: boolean) {
+	if (creating) {
+		return {
+			subtitle: "Create an account to run captions.",
+			cardTitle: "Operator setup",
+			passwordAutoComplete: "new-password",
+			submitLabel: isSubmitting ? "Creating account…" : "Create account",
+			toggleLabel: "Already have an account? Sign in",
+		};
+	}
+
+	return {
+		subtitle: "Sign in to run captions.",
+		cardTitle: "Operator access",
+		passwordAutoComplete: "current-password",
+		submitLabel: isSubmitting ? "Signing in…" : "Sign in",
+		toggleLabel: "Need an account? Create one",
+	};
+}
+
+function LoginCredentialsFields({
+	email,
+	password,
+	passwordAutoComplete,
+	isSubmitting,
+	showValidation,
+	onEmailChange,
+	onPasswordChange,
+	onInvalid,
+}: {
+	email: string;
+	password: string;
+	passwordAutoComplete: string;
+	isSubmitting: boolean;
+	showValidation: boolean;
+	onEmailChange: (value: string) => void;
+	onPasswordChange: (value: string) => void;
+	onInvalid: () => void;
+}) {
+	const emailInvalid = showValidation && email.length === 0;
+	const passwordInvalid = showValidation && password.length < 8;
+
+	return (
+		<>
+			<Field name="email" invalid={emailInvalid || undefined}>
+				<FieldLabel htmlFor="email">Email</FieldLabel>
+				<Input
+					id="email"
+					name="email"
+					type="email"
+					autoComplete="username"
+					value={email}
+					onValueChange={onEmailChange}
+					onInvalid={onInvalid}
+					placeholder="Email"
+					required
+					disabled={isSubmitting}
+					className="w-full"
+				/>
+				{emailInvalid ? <FieldError>Email is required</FieldError> : null}
+			</Field>
+			<Field name="password" invalid={passwordInvalid || undefined}>
+				<FieldLabel htmlFor="password">Password</FieldLabel>
+				<PasswordInput
+					name="password"
+					autoComplete={passwordAutoComplete}
+					value={password}
+					onValueChange={onPasswordChange}
+					required
+					disabled={isSubmitting}
+					className="w-full"
+				>
+					<PasswordInputControl
+						id="password"
+						placeholder="Password"
+						minLength={8}
+						onInvalid={onInvalid}
+					/>
+					<PasswordInputToggle aria-label="Show password" />
+				</PasswordInput>
+				{passwordInvalid ? (
+					<FieldError>Password must be at least 8 characters</FieldError>
+				) : null}
+			</Field>
+		</>
+	);
+}
+
 export function LoginForm({
 	canSignUp,
 	defaultFlow,
@@ -139,7 +234,7 @@ export function LoginForm({
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [showValidation, setShowValidation] = useState(false);
 
-	const creating = flow === "signUp";
+	const copy = getLoginFormCopy(flow === "signUp", isSubmitting);
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -167,67 +262,23 @@ export function LoginForm({
 	return (
 		<OperatorChrome className="flex items-center justify-center p-6">
 			<div className="w-full max-w-md space-y-6">
-				<EchoWordmark
-					subtitle={
-						creating
-							? "Create an account to run captions."
-							: "Sign in to run captions."
-					}
-				/>
+				<EchoWordmark subtitle={copy.subtitle} />
 
-				<Card title={creating ? "Operator setup" : "Operator access"}>
+				<Card title={copy.cardTitle}>
 					<form
 						onSubmit={(event) => void handleSubmit(event)}
 						className="space-y-4"
 					>
-						<Field
-							name="email"
-							invalid={(showValidation && email.length === 0) || undefined}
-						>
-							<FieldLabel htmlFor="email">Email</FieldLabel>
-							<Input
-								id="email"
-								name="email"
-								type="email"
-								autoComplete="username"
-								value={email}
-								onValueChange={(value) => setEmail(value)}
-								onInvalid={() => setShowValidation(true)}
-								placeholder="Email"
-								required
-								disabled={isSubmitting}
-								className="w-full"
-							/>
-							{showValidation && email.length === 0 ? (
-								<FieldError>Email is required</FieldError>
-							) : null}
-						</Field>
-						<Field
-							name="password"
-							invalid={(showValidation && password.length < 8) || undefined}
-						>
-							<FieldLabel htmlFor="password">Password</FieldLabel>
-							<PasswordInput
-								name="password"
-								autoComplete={creating ? "new-password" : "current-password"}
-								value={password}
-								onValueChange={(value) => setPassword(value)}
-								required
-								disabled={isSubmitting}
-								className="w-full"
-							>
-								<PasswordInputControl
-									id="password"
-									placeholder="Password"
-									minLength={8}
-									onInvalid={() => setShowValidation(true)}
-								/>
-								<PasswordInputToggle aria-label="Show password" />
-							</PasswordInput>
-							{showValidation && password.length < 8 ? (
-								<FieldError>Password must be at least 8 characters</FieldError>
-							) : null}
-						</Field>
+						<LoginCredentialsFields
+							email={email}
+							password={password}
+							passwordAutoComplete={copy.passwordAutoComplete}
+							isSubmitting={isSubmitting}
+							showValidation={showValidation}
+							onEmailChange={setEmail}
+							onPasswordChange={setPassword}
+							onInvalid={() => setShowValidation(true)}
+						/>
 						{submitError ? (
 							<Alert tone="danger" title="Authentication error">
 								{submitError}
@@ -240,13 +291,7 @@ export function LoginForm({
 								className="w-full"
 								disabled={isSubmitting}
 							>
-								{isSubmitting
-									? creating
-										? "Creating account…"
-										: "Signing in…"
-									: creating
-										? "Create account"
-										: "Sign in"}
+								{copy.submitLabel}
 							</Button>
 							{canSignUp ? (
 								<Button
@@ -261,9 +306,7 @@ export function LoginForm({
 										)
 									}
 								>
-									{creating
-										? "Already have an account? Sign in"
-										: "Need an account? Create one"}
+									{copy.toggleLabel}
 								</Button>
 							) : null}
 						</div>

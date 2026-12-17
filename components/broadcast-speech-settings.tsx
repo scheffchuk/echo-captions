@@ -215,6 +215,361 @@ export function BroadcastSpeechSettingsDialog({
 	);
 }
 
+function CommitStrategySection({
+	commitStrategy,
+	disabled,
+	onChange,
+}: {
+	commitStrategy: SessionSpeechConfig["commitStrategy"];
+	disabled: boolean;
+	onChange: (next: SessionSpeechConfig["commitStrategy"]) => void;
+}) {
+	return (
+		<section className="space-y-2.5">
+			<p data-kit="label" className="text-muted-foreground">
+				Commit strategy
+			</p>
+			<SegmentedControl
+				data-kit="segmented"
+				aria-label="Commit strategy"
+				value={commitStrategy}
+				onValueChange={(next) => {
+					if (disabled || (next !== "turn_prediction" && next !== "vad")) {
+						return;
+					}
+
+					haptic("selection");
+					onChange(next);
+				}}
+			>
+				<SegmentedControlIndicator data-kit="segmented-indicator" />
+				{COMMIT_OPTIONS.map((option) => (
+					<SegmentedControlItem
+						key={option.value}
+						value={option.value}
+						data-kit="segment"
+						disabled={disabled}
+					>
+						{option.label}
+					</SegmentedControlItem>
+				))}
+			</SegmentedControl>
+			<p className="font-sans text-xs text-muted-foreground text-pretty">
+				{commitStrategy === "turn_prediction"
+					? "Commits when the speaker finishes a thought, avoiding mid-sentence cutoffs during pauses."
+					: "Commits quickly after short silence pauses."}
+			</p>
+		</section>
+	);
+}
+
+function AudioBehaviorSection({
+	draft,
+	normalizedDraft,
+	hasEntityRedaction,
+	disabled,
+	onUpdateDraft,
+}: {
+	draft: SessionSpeechConfig;
+	normalizedDraft: SessionSpeechConfig;
+	hasEntityRedaction: boolean;
+	disabled: boolean;
+	onUpdateDraft: (
+		updater: (current: SessionSpeechConfig) => SessionSpeechConfig,
+	) => void;
+}) {
+	return (
+		<section className="space-y-4">
+			<p data-kit="label" className="text-muted-foreground">
+				Language, speakers &amp; audio
+			</p>
+
+			<SettingsSwitchRow
+				label="Multilingual mode"
+				description="Transcribe mid-sentence language switches in each language's own script."
+				checked={draft.multilangMode}
+				disabled={disabled}
+				onCheckedChange={(checked) =>
+					onUpdateDraft((current) => ({ ...current, multilangMode: checked }))
+				}
+			/>
+
+			<SettingsSwitchRow
+				label="Identify speakers"
+				description={
+					draft.filterBackgroundAudio
+						? "Unavailable while background audio filtering is enabled."
+						: "Label who is speaking in real time without delaying captions."
+				}
+				checked={normalizedDraft.diarize}
+				disabled={disabled || draft.filterBackgroundAudio}
+				onCheckedChange={(checked) =>
+					onUpdateDraft((current) => ({
+						...current,
+						diarize: checked,
+						inferSpeakerNames: checked ? current.inferSpeakerNames : false,
+					}))
+				}
+			/>
+
+			<SettingsSwitchRow
+				label="Infer speaker names"
+				description={
+					hasEntityRedaction
+						? "Unavailable while entity redaction is enabled."
+						: "Name speakers automatically from introductions and conversation."
+				}
+				checked={normalizedDraft.inferSpeakerNames}
+				disabled={disabled || !normalizedDraft.diarize || hasEntityRedaction}
+				onCheckedChange={(checked) =>
+					onUpdateDraft((current) => ({
+						...current,
+						inferSpeakerNames: checked,
+					}))
+				}
+			/>
+
+			<SettingsSwitchRow
+				label="Filter background audio"
+				description="Ignore nearby conversations and room chatter. Turns off speaker labels and word timestamps."
+				checked={draft.filterBackgroundAudio}
+				disabled={disabled}
+				onCheckedChange={(checked) =>
+					onUpdateDraft((current) => ({
+						...current,
+						filterBackgroundAudio: checked,
+						diarize: checked ? false : current.diarize,
+						inferSpeakerNames: checked ? false : current.inferSpeakerNames,
+					}))
+				}
+			/>
+
+			<SettingsSwitchRow
+				label="Clean disfluencies"
+				description="Remove filler words and false starts (no-verbatim mode)."
+				checked={draft.noVerbatim}
+				disabled={disabled}
+				onCheckedChange={(checked) =>
+					onUpdateDraft((current) => ({ ...current, noVerbatim: checked }))
+				}
+			/>
+		</section>
+	);
+}
+
+function VocabularyLibrarySection({
+	libraryText,
+	parsedLibrary,
+	libraryLoaded,
+	glossaryKeytermCount,
+	disabled,
+	onChange,
+}: {
+	libraryText: string;
+	parsedLibrary: ReturnType<typeof parseAndValidateKeytermLibrary>;
+	libraryLoaded: boolean;
+	glossaryKeytermCount: number;
+	disabled: boolean;
+	onChange: (next: string) => void;
+}) {
+	return (
+		<section className="space-y-2.5">
+			<div className="flex items-center justify-between gap-2">
+				<p data-kit="label" className="text-muted-foreground">
+					Vocabulary library
+				</p>
+				<span className="font-mono text-[11px] text-muted-foreground">
+					{parsedLibrary.ok
+						? `${parsedLibrary.terms.length.toLocaleString()} / ${MAX_KEYTERM_LIBRARY_TERMS.toLocaleString()}`
+						: "invalid"}
+				</span>
+			</div>
+			<Field>
+				<FieldLabel htmlFor="speech-keyterm-library" className="sr-only">
+					Vocabulary library
+				</FieldLabel>
+				<Textarea
+					id="speech-keyterm-library"
+					rows={4}
+					disabled={disabled || !libraryLoaded}
+					placeholder={
+						"One term per line (names, acronyms, domain vocabulary)\nUp to 10,000 terms, max 50 characters each"
+					}
+					value={libraryText}
+					onChange={(event) => onChange(event.target.value)}
+				/>
+				{!parsedLibrary.ok ? (
+					<FieldError>{parsedLibrary.message}</FieldError>
+				) : null}
+			</Field>
+			<p className="font-sans text-xs text-muted-foreground text-pretty">
+				{glossaryKeytermCount > 0
+					? `${glossaryKeytermCount} glossary ${glossaryKeytermCount === 1 ? "term is" : "terms are"} also prompted automatically and update live during a broadcast.`
+					: `Up to ${MAX_KEYTERM_LIBRARY_TERMS.toLocaleString()} domain terms (max ${MAX_KEYTERM_LIBRARY_TERM_CHARS} chars each). Glossary terms are also prompted automatically.`}
+			</p>
+		</section>
+	);
+}
+
+function PrivacyAndEditingSection({
+	draft,
+	normalizedDraft,
+	hasTranscriptEdit,
+	hasEntityRedaction,
+	transcriptEditLength,
+	transcriptEditTooLong,
+	disabled,
+	onUpdateDraft,
+}: {
+	draft: SessionSpeechConfig;
+	normalizedDraft: SessionSpeechConfig;
+	hasTranscriptEdit: boolean;
+	hasEntityRedaction: boolean;
+	transcriptEditLength: number;
+	transcriptEditTooLong: boolean;
+	disabled: boolean;
+	onUpdateDraft: (
+		updater: (current: SessionSpeechConfig) => SessionSpeechConfig,
+	) => void;
+}) {
+	return (
+		<section className="space-y-4">
+			<p data-kit="label" className="text-muted-foreground">
+				Privacy &amp; editing
+			</p>
+
+			<div className="grid gap-3 sm:grid-cols-2">
+				<Field>
+					<FieldLabel htmlFor="speech-entity-redaction">
+						Redact sensitive info
+					</FieldLabel>
+					<Select
+						value={normalizedDraft.entityRedaction}
+						disabled={disabled || hasTranscriptEdit}
+						onValueChange={(next) => {
+							if (!next || !isEntityCategory(next)) return;
+							onUpdateDraft((current) => ({
+								...current,
+								entityRedaction: next,
+								inferSpeakerNames:
+									next !== "off" ? false : current.inferSpeakerNames,
+							}));
+						}}
+					>
+						<SelectTrigger id="speech-entity-redaction" className="w-full">
+							<SelectValue>
+								{ENTITY_CATEGORY_LABELS[normalizedDraft.entityRedaction]}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{ENTITY_CATEGORIES.map((category) => (
+								<SelectItem key={category} value={category}>
+									{ENTITY_CATEGORY_LABELS[category]}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</Field>
+
+				<Field>
+					<FieldLabel htmlFor="speech-entity-detection">
+						Detect entities
+					</FieldLabel>
+					<Select
+						value={normalizedDraft.entityDetection}
+						disabled={disabled || hasTranscriptEdit}
+						onValueChange={(next) => {
+							if (!next || !isEntityCategory(next)) return;
+							onUpdateDraft((current) => ({
+								...current,
+								entityDetection: next,
+							}));
+						}}
+					>
+						<SelectTrigger id="speech-entity-detection" className="w-full">
+							<SelectValue>
+								{ENTITY_CATEGORY_LABELS[normalizedDraft.entityDetection]}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{ENTITY_CATEGORIES.map((category) => (
+								<SelectItem key={category} value={category}>
+									{ENTITY_CATEGORY_LABELS[category]}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</Field>
+			</div>
+
+			{hasEntityRedaction ? (
+				<Field>
+					<FieldLabel htmlFor="speech-redaction-mode">
+						Redaction marker style
+					</FieldLabel>
+					<Select
+						value={normalizedDraft.entityRedactionMode}
+						disabled={disabled}
+						onValueChange={(next) => {
+							if (!next || !isRedactionMode(next)) return;
+							onUpdateDraft((current) => ({
+								...current,
+								entityRedactionMode: next,
+							}));
+						}}
+					>
+						<SelectTrigger id="speech-redaction-mode" className="w-full">
+							<SelectValue>
+								{REDACTION_MODE_LABELS[normalizedDraft.entityRedactionMode]}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{REDACTION_MODES.map((mode) => (
+								<SelectItem key={mode} value={mode}>
+									{REDACTION_MODE_LABELS[mode]}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</Field>
+			) : null}
+
+			<Field>
+				<div className="flex items-center justify-between gap-2">
+					<FieldLabel htmlFor="speech-transcript-edit">
+						Transcript editing instruction
+					</FieldLabel>
+					<span className="font-mono text-[11px] text-muted-foreground">
+						{transcriptEditLength} / {MAX_TRANSCRIPT_EDIT_CHARS}
+					</span>
+				</div>
+				<Textarea
+					id="speech-transcript-edit"
+					rows={2}
+					disabled={disabled}
+					placeholder="Optional, e.g. Write all dates in ISO 8601 format (YYYY-MM-DD)"
+					value={draft.transcriptEdit}
+					onChange={(event) =>
+						onUpdateDraft((current) => ({
+							...current,
+							transcriptEdit: event.target.value,
+						}))
+					}
+				/>
+				{transcriptEditTooLong ? (
+					<FieldError>
+						Instruction must be {MAX_TRANSCRIPT_EDIT_CHARS} characters or fewer.
+					</FieldError>
+				) : null}
+				<p className="font-sans text-xs text-muted-foreground text-pretty">
+					Applies a natural-language edit to each committed caption. Cannot be
+					combined with entity detection or redaction.
+				</p>
+			</Field>
+		</section>
+	);
+}
+
 export function BroadcastSpeechSettingsDialogView({
 	initialConfig,
 	initialLibraryText,
@@ -287,7 +642,6 @@ export function BroadcastSpeechSettingsDialogView({
 			: true);
 
 	const isDirty = configDirty || libraryDirty;
-
 	const hasTranscriptEdit = normalizedDraft.transcriptEdit.length > 0;
 	const hasEntityRedaction = normalizedDraft.entityRedaction !== "off";
 	const transcriptEditLength = Array.from(draft.transcriptEdit).length;
@@ -343,319 +697,41 @@ export function BroadcastSpeechSettingsDialogView({
 				) : null}
 
 				<div className="space-y-5">
-					<section className="space-y-2.5">
-						<p data-kit="label" className="text-muted-foreground">
-							Commit strategy
-						</p>
-						<SegmentedControl
-							data-kit="segmented"
-							aria-label="Commit strategy"
-							value={draft.commitStrategy}
-							onValueChange={(next) => {
-								if (
-									controlsDisabled ||
-									(next !== "turn_prediction" && next !== "vad")
-								) {
-									return;
-								}
-
-								haptic("selection");
-								setDraft((current) => ({ ...current, commitStrategy: next }));
-							}}
-						>
-							<SegmentedControlIndicator data-kit="segmented-indicator" />
-							{COMMIT_OPTIONS.map((option) => (
-								<SegmentedControlItem
-									key={option.value}
-									value={option.value}
-									data-kit="segment"
-									disabled={controlsDisabled}
-								>
-									{option.label}
-								</SegmentedControlItem>
-							))}
-						</SegmentedControl>
-						<p className="font-sans text-xs text-muted-foreground text-pretty">
-							{draft.commitStrategy === "turn_prediction"
-								? "Commits when the speaker finishes a thought, avoiding mid-sentence cutoffs during pauses."
-								: "Commits quickly after short silence pauses."}
-						</p>
-					</section>
-
+					<CommitStrategySection
+						commitStrategy={draft.commitStrategy}
+						disabled={controlsDisabled}
+						onChange={(commitStrategy) =>
+							setDraft((current) => ({ ...current, commitStrategy }))
+						}
+					/>
 					<Separator />
-
-					<section className="space-y-4">
-						<p data-kit="label" className="text-muted-foreground">
-							Language, speakers &amp; audio
-						</p>
-
-						<SettingsSwitchRow
-							label="Multilingual mode"
-							description="Transcribe mid-sentence language switches in each language's own script."
-							checked={draft.multilangMode}
-							disabled={controlsDisabled}
-							onCheckedChange={(checked) =>
-								setDraft((current) => ({
-									...current,
-									multilangMode: checked,
-								}))
-							}
-						/>
-
-						<SettingsSwitchRow
-							label="Identify speakers"
-							description={
-								draft.filterBackgroundAudio
-									? "Unavailable while background audio filtering is enabled."
-									: "Label who is speaking in real time without delaying captions."
-							}
-							checked={normalizedDraft.diarize}
-							disabled={controlsDisabled || draft.filterBackgroundAudio}
-							onCheckedChange={(checked) =>
-								setDraft((current) => ({
-									...current,
-									diarize: checked,
-									inferSpeakerNames: checked
-										? current.inferSpeakerNames
-										: false,
-								}))
-							}
-						/>
-
-						<SettingsSwitchRow
-							label="Infer speaker names"
-							description={
-								hasEntityRedaction
-									? "Unavailable while entity redaction is enabled."
-									: "Name speakers automatically from introductions and conversation."
-							}
-							checked={normalizedDraft.inferSpeakerNames}
-							disabled={
-								controlsDisabled ||
-								!normalizedDraft.diarize ||
-								hasEntityRedaction
-							}
-							onCheckedChange={(checked) =>
-								setDraft((current) => ({
-									...current,
-									inferSpeakerNames: checked,
-								}))
-							}
-						/>
-
-						<SettingsSwitchRow
-							label="Filter background audio"
-							description="Ignore nearby conversations and room chatter. Turns off speaker labels and word timestamps."
-							checked={draft.filterBackgroundAudio}
-							disabled={controlsDisabled}
-							onCheckedChange={(checked) =>
-								setDraft((current) => ({
-									...current,
-									filterBackgroundAudio: checked,
-									diarize: checked ? false : current.diarize,
-									inferSpeakerNames: checked
-										? false
-										: current.inferSpeakerNames,
-								}))
-							}
-						/>
-
-						<SettingsSwitchRow
-							label="Clean disfluencies"
-							description="Remove filler words and false starts (no-verbatim mode)."
-							checked={draft.noVerbatim}
-							disabled={controlsDisabled}
-							onCheckedChange={(checked) =>
-								setDraft((current) => ({ ...current, noVerbatim: checked }))
-							}
-						/>
-					</section>
-
+					<AudioBehaviorSection
+						draft={draft}
+						normalizedDraft={normalizedDraft}
+						hasEntityRedaction={hasEntityRedaction}
+						disabled={controlsDisabled}
+						onUpdateDraft={setDraft}
+					/>
 					<Separator />
-
-					<section className="space-y-2.5">
-						<div className="flex items-center justify-between gap-2">
-							<p data-kit="label" className="text-muted-foreground">
-								Vocabulary library
-							</p>
-							<span className="font-mono text-[11px] text-muted-foreground">
-								{parsedLibrary.ok
-									? `${parsedLibrary.terms.length.toLocaleString()} / ${MAX_KEYTERM_LIBRARY_TERMS.toLocaleString()}`
-									: "invalid"}
-							</span>
-						</div>
-						<Field>
-							<FieldLabel htmlFor="speech-keyterm-library" className="sr-only">
-								Vocabulary library
-							</FieldLabel>
-							<Textarea
-								id="speech-keyterm-library"
-								rows={4}
-								disabled={controlsDisabled || !libraryLoaded}
-								placeholder={
-									"One term per line (names, acronyms, domain vocabulary)\nUp to 10,000 terms, max 50 characters each"
-								}
-								value={libraryText}
-								onChange={(event) => setLibraryText(event.target.value)}
-							/>
-							{!parsedLibrary.ok ? (
-								<FieldError>{parsedLibrary.message}</FieldError>
-							) : null}
-						</Field>
-						<p className="font-sans text-xs text-muted-foreground text-pretty">
-							{glossaryKeytermCount > 0
-								? `${glossaryKeytermCount} glossary ${glossaryKeytermCount === 1 ? "term is" : "terms are"} also prompted automatically and update live during a broadcast.`
-								: `Up to ${MAX_KEYTERM_LIBRARY_TERMS.toLocaleString()} domain terms (max ${MAX_KEYTERM_LIBRARY_TERM_CHARS} chars each). Glossary terms are also prompted automatically.`}
-						</p>
-					</section>
-
+					<VocabularyLibrarySection
+						libraryText={libraryText}
+						parsedLibrary={parsedLibrary}
+						libraryLoaded={libraryLoaded}
+						glossaryKeytermCount={glossaryKeytermCount}
+						disabled={controlsDisabled}
+						onChange={setLibraryText}
+					/>
 					<Separator />
-
-					<section className="space-y-4">
-						<p data-kit="label" className="text-muted-foreground">
-							Privacy &amp; editing
-						</p>
-
-						<div className="grid gap-3 sm:grid-cols-2">
-							<Field>
-								<FieldLabel htmlFor="speech-entity-redaction">
-									Redact sensitive info
-								</FieldLabel>
-								<Select
-									value={normalizedDraft.entityRedaction}
-									disabled={controlsDisabled || hasTranscriptEdit}
-									onValueChange={(next) => {
-										if (!next || !isEntityCategory(next)) return;
-										setDraft((current) => ({
-											...current,
-											entityRedaction: next,
-											inferSpeakerNames:
-												next !== "off" ? false : current.inferSpeakerNames,
-										}));
-									}}
-								>
-									<SelectTrigger
-										id="speech-entity-redaction"
-										className="w-full"
-									>
-										<SelectValue>
-											{ENTITY_CATEGORY_LABELS[normalizedDraft.entityRedaction]}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										{ENTITY_CATEGORIES.map((category) => (
-											<SelectItem key={category} value={category}>
-												{ENTITY_CATEGORY_LABELS[category]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</Field>
-
-							<Field>
-								<FieldLabel htmlFor="speech-entity-detection">
-									Detect entities
-								</FieldLabel>
-								<Select
-									value={normalizedDraft.entityDetection}
-									disabled={controlsDisabled || hasTranscriptEdit}
-									onValueChange={(next) => {
-										if (!next || !isEntityCategory(next)) return;
-										setDraft((current) => ({
-											...current,
-											entityDetection: next,
-										}));
-									}}
-								>
-									<SelectTrigger
-										id="speech-entity-detection"
-										className="w-full"
-									>
-										<SelectValue>
-											{ENTITY_CATEGORY_LABELS[normalizedDraft.entityDetection]}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										{ENTITY_CATEGORIES.map((category) => (
-											<SelectItem key={category} value={category}>
-												{ENTITY_CATEGORY_LABELS[category]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</Field>
-						</div>
-
-						{hasEntityRedaction ? (
-							<Field>
-								<FieldLabel htmlFor="speech-redaction-mode">
-									Redaction marker style
-								</FieldLabel>
-								<Select
-									value={normalizedDraft.entityRedactionMode}
-									disabled={controlsDisabled}
-									onValueChange={(next) => {
-										if (!next || !isRedactionMode(next)) return;
-										setDraft((current) => ({
-											...current,
-											entityRedactionMode: next,
-										}));
-									}}
-								>
-									<SelectTrigger id="speech-redaction-mode" className="w-full">
-										<SelectValue>
-											{
-												REDACTION_MODE_LABELS[
-													normalizedDraft.entityRedactionMode
-												]
-											}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										{REDACTION_MODES.map((mode) => (
-											<SelectItem key={mode} value={mode}>
-												{REDACTION_MODE_LABELS[mode]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</Field>
-						) : null}
-
-						<Field>
-							<div className="flex items-center justify-between gap-2">
-								<FieldLabel htmlFor="speech-transcript-edit">
-									Transcript editing instruction
-								</FieldLabel>
-								<span className="font-mono text-[11px] text-muted-foreground">
-									{transcriptEditLength} / {MAX_TRANSCRIPT_EDIT_CHARS}
-								</span>
-							</div>
-							<Textarea
-								id="speech-transcript-edit"
-								rows={2}
-								disabled={controlsDisabled}
-								placeholder="Optional, e.g. Write all dates in ISO 8601 format (YYYY-MM-DD)"
-								value={draft.transcriptEdit}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										transcriptEdit: event.target.value,
-									}))
-								}
-							/>
-							{transcriptEditTooLong ? (
-								<FieldError>
-									Instruction must be {MAX_TRANSCRIPT_EDIT_CHARS} characters or
-									fewer.
-								</FieldError>
-							) : null}
-							<p className="font-sans text-xs text-muted-foreground text-pretty">
-								Applies a natural-language edit to each committed caption.
-								Cannot be combined with entity detection or redaction.
-							</p>
-						</Field>
-					</section>
+					<PrivacyAndEditingSection
+						draft={draft}
+						normalizedDraft={normalizedDraft}
+						hasTranscriptEdit={hasTranscriptEdit}
+						hasEntityRedaction={hasEntityRedaction}
+						transcriptEditLength={transcriptEditLength}
+						transcriptEditTooLong={transcriptEditTooLong}
+						disabled={controlsDisabled}
+						onUpdateDraft={setDraft}
+					/>
 				</div>
 
 				<DialogFooter>
