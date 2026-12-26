@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useLanguagePairPreference } from "@/hooks/use-language-pair-preference";
 
@@ -50,5 +51,21 @@ describe("useLanguagePairPreference", () => {
 
 		rerender({ slug: "second" });
 		expect(result.current.languagePair).toEqual(["en", "ja"]);
+	});
+
+	it("renders deterministic fallback during SSR regardless of stored preference", () => {
+		localStorage.setItem("echo-viewer-langs:ssr-event", JSON.stringify(["zh"]));
+
+		function Probe() {
+			const { languagePair } = useLanguagePairPreference(
+				"ssr-event",
+				["en", "ja", "zh"],
+				"viewer",
+			);
+
+			return <span>{languagePair?.join(",")}</span>;
+		}
+
+		expect(renderToString(<Probe />)).toBe("<span>en</span>");
 	});
 });

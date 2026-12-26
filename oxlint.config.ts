@@ -33,9 +33,11 @@ export default defineConfig({
 		"lib/install.ts",
 		"lib/safari-tabbing.ts",
 		"lib/sound.ts",
+		"playwright-report/**",
 		"src/components/ui/**",
 		"src/routeTree.gen.ts",
 		"**/*.gen.ts",
+		"test-results/**",
 		"tools/oxlint/**",
 	],
 	jsPlugins: [
