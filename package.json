@@ -13,7 +13,9 @@
 		"lint": "biome check .",
 		"lint:oxlint": "oxlint",
 		"start": "node .output/server/index.mjs",
-		"test": "vitest run"
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit",
+		"verify": "pnpm typecheck && pnpm lint && pnpm lint:oxlint && pnpm test && pnpm build"
 	},
 	"dependencies": {
 		"@auth/core": "0.41.3",

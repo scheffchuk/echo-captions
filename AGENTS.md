@@ -22,6 +22,16 @@ Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
 If you need to learn more about particular Effect apis and concepts that the
 guide doesn't cover, search through the source code in `node_modules/effect/src`.
 
-## UI checks
+## Required Context Docs
 
-Use agent-browser for UI checks (pnpm add -g agent-browser && agent-browser install). Before first use, run `agent-browser skills get core` and follow it. Before declaring a UI change done, open the dev server, snapshot, click through the changed flow, and check console errors.
+Read before changing product behavior, UI, or backend code:
+- [`PRODUCT.md`](./PRODUCT.md) — product purpose, dual-surface principles, and anti-references.
+- [`DESIGN.md`](./DESIGN.md) — visual tokens, typography, and component rules.
+- [`SECURITY.md`](./SECURITY.md) — trust boundaries, `requireOperatorId` / `ownerId` invariants, and provider key rules.
+
+## Verification
+
+Before declaring any task done:
+1. Run `pnpm verify` (`tsc --noEmit`, `biome check .`, `oxlint`, `vitest run`, `vite build`) and confirm exit code 0.
+2. For UI changes, use `agent-browser` (`pnpm add -g agent-browser && agent-browser install`; run `agent-browser skills get core` before first use): open the dev server, snapshot, click through the changed flow, and verify zero console/runtime errors.
+3. For changes touching `convex/` or auth, verify authorization coverage in `convex/authz.test.ts`.
