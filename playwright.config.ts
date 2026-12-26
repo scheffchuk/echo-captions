@@ -49,6 +49,8 @@ export default defineConfig({
 			url: `${CONVEX_URL}/health`,
 			reuseExistingServer: !process.env.CI,
 			timeout: 30_000,
+			stdout: "pipe",
+			stderr: "pipe",
 			env: {
 				...process.env,
 				E2E_CONVEX_PORT: String(CONVEX_PORT),
@@ -60,6 +62,7 @@ export default defineConfig({
 			url: `${APP_URL}/login`,
 			reuseExistingServer: !process.env.CI,
 			timeout: 60_000,
+			stderr: "pipe",
 			env: {
 				...process.env,
 				VITE_CONVEX_URL: CONVEX_URL,
