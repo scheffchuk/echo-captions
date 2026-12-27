@@ -638,4 +638,62 @@ describe("native Scribe recording lifetime", () => {
 
 		unmount();
 	});
+
+	it("allows reconnecting after a failed WebSocket handshake where readyState is already CLOSED before close fires", async () => {
+		const mic = microphone();
+		vi.stubGlobal("navigator", {
+			mediaDevices: { getUserMedia: async () => mic.stream },
+		});
+
+		const { result, unmount } = renderHook(() =>
+			useLiveRealtimeConnection({
+				sessionId: testId("sessions", "session-retry-after-close"),
+				deviceId: "mic-1",
+				onCommit: vi.fn(),
+				onError: vi.fn(),
+				getScribeToken: vi.fn(async () => ({ token: "tok-retry" })),
+			}),
+		);
+
+		let firstConnect!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			firstConnect = result.current.connect();
+		});
+		await act(async () => {});
+
+		const failedSocket = ControlledWebSocket.instances.at(-1);
+
+		if (!failedSocket) throw new Error("Expected initial WebSocket");
+
+		await act(async () => {
+			failedSocket.readyState = ControlledWebSocket.CLOSED;
+			failedSocket.dispatchEvent(new Event("error"));
+			await Promise.resolve();
+			await Promise.resolve();
+			failedSocket.dispatchEvent(
+				new CloseEvent("close", { code: 1006, wasClean: false }),
+			);
+			await expect(firstConnect).rejects.toThrow(
+				"Realtime transcription failed",
+			);
+		});
+
+		let secondConnect!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			secondConnect = result.current.connect();
+		});
+		await act(async () => {});
+
+		expect(ControlledWebSocket.instances).toHaveLength(2);
+		const retrySocket = ControlledWebSocket.instances.at(-1);
+
+		if (!retrySocket) throw new Error("Expected retry WebSocket");
+
+		await act(async () => {
+			retrySocket.open();
+			expect(await secondConnect).toBe(2);
+		});
+
+		unmount();
+	});
 });

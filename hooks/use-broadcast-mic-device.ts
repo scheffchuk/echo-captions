@@ -44,9 +44,17 @@ export function useBroadcastMicDevice(
 	useEffect(() => {
 		if (audioDevices.loading || audioDevices.error) return;
 
+		if (resolved?.slug !== slug) return;
+
 		if (getStoredMicDevice(slug) === (deviceId || null)) return;
 		setStoredMicDevice(slug, deviceId);
-	}, [audioDevices.error, audioDevices.loading, deviceId, slug]);
+	}, [
+		audioDevices.error,
+		audioDevices.loading,
+		deviceId,
+		resolved?.slug,
+		slug,
+	]);
 
 	const handleDeviceChange = (nextDeviceId: string) => {
 		setResolved({ slug, deviceId: nextDeviceId });

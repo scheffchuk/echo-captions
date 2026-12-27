@@ -134,4 +134,74 @@ describe("useBroadcastMicDevice", () => {
 		expect(result.current.deviceId).toBe("builtin");
 		expect(getStoredMicDevice("demo")).toBe("builtin");
 	});
+
+	it("preserves stored mic across an empty pre-permission device list until permission is granted", () => {
+		setStoredMicDevice("demo", "usb");
+
+		type MicProps = {
+			devices: Array<{ deviceId: string }>;
+			loading: boolean;
+			error: string | null;
+		};
+
+		const initialProps: MicProps = {
+			devices: [],
+			loading: true,
+			error: null,
+		};
+
+		const { result, rerender } = renderHook(
+			({ devices, loading, error }: MicProps) =>
+				useBroadcastMicDevice("demo", { devices, loading, error }),
+			{ initialProps },
+		);
+
+		expect(result.current.deviceId).toBe("");
+
+		rerender({
+			devices: [],
+			loading: false,
+			error: null,
+		});
+
+		expect(result.current.deviceId).toBe("");
+		expect(getStoredMicDevice("demo")).toBe("usb");
+
+		rerender({
+			devices: [{ deviceId: "builtin" }, { deviceId: "usb" }],
+			loading: false,
+			error: null,
+		});
+
+		expect(result.current.deviceId).toBe("usb");
+		expect(getStoredMicDevice("demo")).toBe("usb");
+	});
+
+	it("clears deviceId and stored preference when all mics are unplugged after resolving", () => {
+		const { result, rerender } = renderHook(
+			({ devices }: { devices: Array<{ deviceId: string }> }) =>
+				useBroadcastMicDevice("demo", {
+					devices,
+					loading: false,
+					error: null,
+				}),
+			{
+				initialProps: {
+					devices: [{ deviceId: "builtin" }, { deviceId: "usb" }],
+				},
+			},
+		);
+
+		act(() => {
+			result.current.handleDeviceChange("usb");
+		});
+
+		expect(result.current.deviceId).toBe("usb");
+		expect(getStoredMicDevice("demo")).toBe("usb");
+
+		rerender({ devices: [] });
+
+		expect(result.current.deviceId).toBe("");
+		expect(getStoredMicDevice("demo")).toBeNull();
+	});
 });

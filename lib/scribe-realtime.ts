@@ -729,8 +729,6 @@ export class ScribeRealtimeConnection {
 			this.websocket.readyState === WebSocket.OPEN
 		) {
 			this.websocket.close(1000, "User ended session");
-		} else if (this.websocket.readyState === WebSocket.CLOSED) {
-			this.listeners.clear();
 		}
 	}
 
