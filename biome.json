@@ -28,7 +28,7 @@
 			"!.nitro",
 			"!.tanstack",
 			"!dist",
-			"!tools/oxlint/anti-slop"
+			"!tools/oxlint"
 		]
 	},
 	"formatter": {

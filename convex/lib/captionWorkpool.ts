@@ -5,7 +5,6 @@ import { components, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
-// Separate pools keep explicit retries from occupying live-caption slots.
 const pools = {
 	live: new Workpool(components.captionWorkpool, { maxParallelism: 10 }),
 	retry: new Workpool(components.captionRetryWorkpool, { maxParallelism: 2 }),

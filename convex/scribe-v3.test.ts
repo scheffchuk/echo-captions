@@ -136,7 +136,6 @@ describe("Scribe v3 Live backend support", () => {
 			sessionId: session._id,
 		});
 
-		// Zero audience translation targets -> publishes segment immediately inside acceptCommit.
 		await operator.mutation(api.captions.acceptCommit, {
 			sessionId: session._id,
 			broadcastId: started.broadcastId,
@@ -146,7 +145,6 @@ describe("Scribe v3 Live backend support", () => {
 			sourceLanguage: "en",
 		});
 
-		// Delayed diarized_transcript + entity detection metadata arrives after commit published.
 		await operator.mutation(api.captions.attachCommitMetadata, {
 			sessionId: session._id,
 			commitId: "commit-1",
@@ -161,7 +159,6 @@ describe("Scribe v3 Live backend support", () => {
 			],
 		});
 
-		// Sync speakers_merged (speaker_1 -> speaker_0) + inferred speaker name.
 		await operator.mutation(api.broadcasts.syncSpeakers, {
 			broadcastId: started.broadcastId,
 			aliases: { speaker_1: "speaker_0" },

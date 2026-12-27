@@ -31,7 +31,6 @@ export function SessionNotFound({
 }: {
 	title?: string;
 	description?: string;
-	/** Audience sees host-facing recovery copy; operators get a dashboard link. */
 	variant?: "operator" | "audience";
 }) {
 	const audienceDescription =

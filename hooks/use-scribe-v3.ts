@@ -36,7 +36,6 @@ export function useScribeV3(
 	const [status, setStatus] = useState<ScribeStatus>("disconnected");
 	const [partialTranscript, setPartialTranscript] = useState("");
 	const connectionRef = useRef<ScribeRealtimeConnection | null>(null);
-	const internalUnsubscribeRef = useRef<(() => void) | null>(null);
 	const optionsRef = useRef(baseOptions);
 
 	useEffect(() => {
@@ -81,12 +80,7 @@ export function useScribeV3(
 		setStatus("connecting");
 		setPartialTranscript("");
 
-		const connection = new ScribeRealtimeConnection(merged);
-		connectionRef.current = connection;
-
-		internalUnsubscribeRef.current?.();
-		// react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- Unsubscribe handle is stored in internalUnsubscribeRef and released on reconnect, onClose, and unmount.
-		internalUnsubscribeRef.current = connection.subscribe({
+		const connection = new ScribeRealtimeConnection(merged, {
 			onOpen: () => {
 				if (connectionRef.current === connection) {
 					setStatus("connected");
@@ -120,13 +114,13 @@ export function useScribeV3(
 			onClose: () => {
 				if (connectionRef.current === connection) {
 					connectionRef.current = null;
-					internalUnsubscribeRef.current?.();
-					internalUnsubscribeRef.current = null;
 					setStatus("disconnected");
 					setPartialTranscript("");
 				}
 			},
 		});
+
+		connectionRef.current = connection;
 	}, []);
 
 	const updateKeyterms = useCallback((keyterms: readonly string[]) => {
@@ -149,8 +143,6 @@ export function useScribeV3(
 
 	useEffect(() => {
 		return () => {
-			internalUnsubscribeRef.current?.();
-			internalUnsubscribeRef.current = null;
 			connectionRef.current?.close();
 			connectionRef.current = null;
 		};

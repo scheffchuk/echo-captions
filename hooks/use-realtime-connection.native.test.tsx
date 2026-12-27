@@ -231,7 +231,6 @@ describe("native Scribe recording lifetime", () => {
 			await connecting;
 		});
 
-		// Live update_keyterms when glossary changes mid-broadcast.
 		rerender({ keyterms: ["ElevenLabs", "Scribe"] });
 		expect(
 			socket.sent.some((frame) => {
@@ -245,7 +244,6 @@ describe("native Scribe recording lifetime", () => {
 			}),
 		).toBe(true);
 
-		// Partial with turn_probability and draft speaker label.
 		act(() => {
 			socket.receive({
 				message_type: "partial_transcript",
@@ -257,7 +255,6 @@ describe("native Scribe recording lifetime", () => {
 		expect(result.current.partialSpeakerLabel).toBe("Speaker 2");
 		expect(result.current.turnProbability).toBe(0.25);
 
-		// Committed transcript waits for diarized_transcript before emitting with speakerId.
 		act(() => {
 			socket.receive({
 				message_type: "committed_transcript",
@@ -400,7 +397,6 @@ describe("native Scribe recording lifetime", () => {
 		});
 		expect(firstCommit?.commitId).not.toBe(secondCommit?.commitId);
 
-		// Late committed_transcript_entities routes each entity to its split turn with rebased spans.
 		act(() => {
 			socket.receive({
 				message_type: "committed_transcript_entities",
@@ -489,7 +485,6 @@ describe("native Scribe recording lifetime", () => {
 			await connecting;
 		});
 
-		// Segment 0 never receives diarized_transcript within timeout; flushes at 1500ms.
 		act(() => {
 			socket.receive({
 				message_type: "committed_transcript",
@@ -516,7 +511,6 @@ describe("native Scribe recording lifetime", () => {
 		);
 		const timedOutCommitId = onCommit.mock.calls[0]?.[0]?.commitId;
 
-		// Late diarized_transcript still patches speakerId on the fallback commit.
 		act(() => {
 			socket.receive({
 				message_type: "diarized_transcript",
@@ -533,7 +527,6 @@ describe("native Scribe recording lifetime", () => {
 			}),
 		);
 
-		// Segment 1 pending when socket closes flushes immediately on disconnect.
 		act(() => {
 			socket.receive({
 				message_type: "committed_transcript",
@@ -610,7 +603,6 @@ describe("native Scribe recording lifetime", () => {
 				language_code: "eng",
 				words: [],
 			});
-			// Diarized words contain unredacted text and must never trigger emission before redaction.
 			socket.receive({
 				message_type: "diarized_transcript",
 				segment_index: 0,
@@ -627,7 +619,6 @@ describe("native Scribe recording lifetime", () => {
 			});
 		});
 
-		// Unredacted text is never emitted.
 		expect(onCommit).not.toHaveBeenCalled();
 
 		act(() => {
@@ -644,6 +635,64 @@ describe("native Scribe recording lifetime", () => {
 				speakerId: "speaker_0",
 			}),
 		);
+
+		unmount();
+	});
+
+	it("allows reconnecting after a failed WebSocket handshake where readyState is already CLOSED before close fires", async () => {
+		const mic = microphone();
+		vi.stubGlobal("navigator", {
+			mediaDevices: { getUserMedia: async () => mic.stream },
+		});
+
+		const { result, unmount } = renderHook(() =>
+			useLiveRealtimeConnection({
+				sessionId: testId("sessions", "session-retry-after-close"),
+				deviceId: "mic-1",
+				onCommit: vi.fn(),
+				onError: vi.fn(),
+				getScribeToken: vi.fn(async () => ({ token: "tok-retry" })),
+			}),
+		);
+
+		let firstConnect!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			firstConnect = result.current.connect();
+		});
+		await act(async () => {});
+
+		const failedSocket = ControlledWebSocket.instances.at(-1);
+
+		if (!failedSocket) throw new Error("Expected initial WebSocket");
+
+		await act(async () => {
+			failedSocket.readyState = ControlledWebSocket.CLOSED;
+			failedSocket.dispatchEvent(new Event("error"));
+			await Promise.resolve();
+			await Promise.resolve();
+			failedSocket.dispatchEvent(
+				new CloseEvent("close", { code: 1006, wasClean: false }),
+			);
+			await expect(firstConnect).rejects.toThrow(
+				"Realtime transcription failed",
+			);
+		});
+
+		let secondConnect!: ReturnType<typeof result.current.connect>;
+		act(() => {
+			secondConnect = result.current.connect();
+		});
+		await act(async () => {});
+
+		expect(ControlledWebSocket.instances).toHaveLength(2);
+		const retrySocket = ControlledWebSocket.instances.at(-1);
+
+		if (!retrySocket) throw new Error("Expected retry WebSocket");
+
+		await act(async () => {
+			retrySocket.open();
+			expect(await secondConnect).toBe(2);
+		});
 
 		unmount();
 	});

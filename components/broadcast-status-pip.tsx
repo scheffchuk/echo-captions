@@ -1,39 +1,8 @@
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
 import type { BroadcastDisplayState } from "@/lib/broadcast-status";
 import { cn } from "@/lib/utils";
 
 export type { BroadcastDisplayState };
-
-export function useBroadcastElapsedSeconds(
-	startedAt: number | null | undefined,
-	isRunning: boolean,
-): number {
-	const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-	useEffect(() => {
-		if (!isRunning) {
-			setElapsedSeconds(0);
-
-			return;
-		}
-
-		const effectiveStartedAt = startedAt ?? Date.now();
-
-		const update = () => {
-			setElapsedSeconds(
-				Math.max(0, Math.floor((Date.now() - effectiveStartedAt) / 1000)),
-			);
-		};
-
-		update();
-		const intervalId = window.setInterval(update, 1000);
-
-		return () => window.clearInterval(intervalId);
-	}, [isRunning, startedAt]);
-
-	return elapsedSeconds;
-}
 
 function StatusDot({ state }: { state: BroadcastDisplayState }) {
 	if (state === "connecting") {
@@ -140,10 +109,9 @@ export function BroadcastStatusPip({
 			: copy.pipLabel;
 
 	return (
-		<div
+		<output
 			data-status-pip
 			data-tone={state === "lost" ? "danger" : undefined}
-			role="status"
 			aria-live="polite"
 			className={cn("shrink-0 normal-case", className)}
 		>
@@ -156,7 +124,7 @@ export function BroadcastStatusPip({
 			>
 				{label}
 			</span>
-		</div>
+		</output>
 	);
 }
 
@@ -187,32 +155,30 @@ export function BroadcastStatusLcd({
 
 	if (variant === "bar") {
 		return (
-			<div
+			<output
 				data-broadcast-lcd
-				role="status"
 				aria-live="polite"
 				className={cn(
 					"flex items-center justify-between gap-3 px-3 py-2 font-mono normal-case",
 					className,
 				)}
 			>
-				<div className="flex min-w-0 items-center gap-2">
+				<span className="flex min-w-0 items-center gap-2">
 					<StatusDot state={state} />
 					<span className="truncate text-xs font-semibold tabular-nums tracking-wider">
 						{barHeadline}
 					</span>
-				</div>
+				</span>
 				<span className="shrink-0 truncate text-[11px] opacity-75">
 					{copy.subVerb}
 				</span>
-			</div>
+			</output>
 		);
 	}
 
 	return (
-		<div
+		<output
 			data-broadcast-lcd
-			role="status"
 			aria-live="polite"
 			className={cn(
 				"flex flex-col gap-1.5 px-3.5 py-3 font-mono normal-case",
@@ -222,13 +188,15 @@ export function BroadcastStatusLcd({
 			<span className="text-[9px] font-medium uppercase tracking-[0.14em] opacity-65">
 				{copy.tag}
 			</span>
-			<div className="flex items-center gap-2.5">
+			<span className="flex items-center gap-2.5">
 				<StatusDot state={state} />
 				<span className="text-lg font-semibold leading-none tabular-nums tracking-wide">
 					{panelHeadline}
 				</span>
-			</div>
-			<p className="truncate text-[11px] leading-snug opacity-70">{subline}</p>
-		</div>
+			</span>
+			<span className="block truncate text-[11px] leading-snug opacity-70">
+				{subline}
+			</span>
+		</output>
 	);
 }

@@ -1,4 +1,3 @@
-import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -26,6 +25,7 @@ import {
 	toBroadcastCommandError,
 } from "@/hooks/broadcast-model";
 import type { OperatorCommitProjection } from "@/lib/operator-commit-feed";
+import type { FunctionArgs, FunctionReturnType } from "@/shared/convex-types";
 import type { SpeakerAliases, SpeakerNamesMap } from "@/shared/speakers";
 
 export type BroadcastLifecycleStatus =

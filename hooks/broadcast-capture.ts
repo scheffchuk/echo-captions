@@ -186,11 +186,6 @@ export function toRejectedCapture(
 	return { ...capture, reason };
 }
 
-/**
- * Owns Session-scoped Rejected captures for one in-memory application lifetime.
- * The React provider creates one owner per browser tab application tree; no
- * state is written to durable browser storage.
- */
 export function createRejectedCaptureOwner(): RejectedCaptureOwner {
 	const rejectedBySession = new Map<string, readonly RejectedCapture[]>();
 	const discardedIdsBySession = new Map<string, Set<string>>();

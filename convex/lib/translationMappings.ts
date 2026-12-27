@@ -6,7 +6,6 @@ import {
 	type TranslationMapping,
 } from "../../shared/translationMappings";
 
-/** A provider returned a fixed mapping occurrence that cannot be trusted. */
 export class MappingIntegrityError extends Schema.TaggedError<MappingIntegrityError>()(
 	"MappingIntegrityError",
 	{ message: Schema.String },
@@ -34,11 +33,6 @@ function folded(value: string): string {
 	return value.toLowerCase();
 }
 
-/**
- * Return the canonical representation stored in a Mapping revision.
- * Blank rows are useful while editing in the browser and are discarded; a
- * partially filled row is rejected so it can never become an implicit rule.
- */
 export function canonicalizeTranslationMappings(
 	mappings: ReadonlyArray<TranslationMapping>,
 	audienceLanguages: ReadonlyArray<string>,
@@ -64,8 +58,6 @@ function isLetterOrNumber(value: string | undefined): boolean {
 	return value !== undefined && LETTER_OR_NUMBER_RE.test(value);
 }
 
-// These scripts commonly write words without spaces. Boundary checks would
-// make a valid phrase inside a larger sentence impossible to protect.
 function hasNoWordSeparators(value: string): boolean {
 	return NO_WORD_SEPARATORS_RE.test(value);
 }
@@ -214,8 +206,6 @@ function selectMatches(
 
 	if (candidates.length <= 1) return candidates;
 
-	// Longest-first gives an overlapping span ownership of the source text.
-	// Start and mapping order make equal-length choices deterministic.
 	candidates.sort(
 		(left, right) =>
 			right.termLength - left.termLength ||

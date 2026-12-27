@@ -4,16 +4,16 @@ import {
 	useMutation,
 	usePaginatedQuery,
 } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import {
 	createContext,
 	type ReactNode,
 	useContext,
 	useMemo,
-	useRef,
+	useState,
 } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import type { FunctionReturnType } from "@/shared/convex-types";
 
 export type OperatorCommit = FunctionReturnType<
 	typeof api.captions.listOperatorCommits
@@ -76,7 +76,6 @@ const nativeAdapters: OperatorCaptionAdapters = {
 
 const Context = createContext(nativeAdapters);
 
-/** Internal transport seam shared by the production Operator hook and its tests. */
 export function OperatorCaptionAdaptersProvider({
 	adapters,
 	children,
@@ -84,9 +83,9 @@ export function OperatorCaptionAdaptersProvider({
 	adapters: OperatorCaptionAdapters;
 	children: ReactNode;
 }) {
-	const initial = useRef(adapters);
+	const [initial] = useState(adapters);
 
-	if (initial.current !== adapters)
+	if (initial !== adapters)
 		throw new Error(
 			"Operator caption adapters cannot change within a mounted tree",
 		);

@@ -5,7 +5,6 @@ const isTaggedPublicError = Schema.is(
 	Schema.Struct({ _tag: Schema.String, message: Schema.String }),
 );
 
-/** Translate expected tagged errors into public ConvexErrors; rethrow the rest. */
 export async function atPublicEdge<A>(
 	codes: Readonly<Record<string, string>>,
 	operation: () => Promise<A>,

@@ -131,7 +131,6 @@ export const acceptedCommitTargetTableValidator = v.object({
 	translation: v.optional(v.string()),
 	error: v.optional(v.string()),
 	workId: v.optional(v.string()),
-	// Unwritten; kept so rows created before retry pools still validate.
 	priority: v.optional(v.union(v.literal("live"), v.literal("retry"))),
 	providerAttemptCount: v.optional(v.number()),
 });

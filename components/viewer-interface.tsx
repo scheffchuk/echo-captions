@@ -1,11 +1,9 @@
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { Columns2 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import {
 	type BroadcastDisplayState,
 	BroadcastStatusPip,
-	useBroadcastElapsedSeconds,
 } from "@/components/broadcast-status-pip";
 import { CaptionColumnShell, CaptionFeed } from "@/components/caption-feed";
 import {
@@ -18,6 +16,7 @@ import {
 	ViewerSettingsSheet,
 } from "@/components/viewer-settings-sheet";
 import { api } from "@/convex/_generated/api";
+import { useBroadcastElapsedSeconds } from "@/hooks/use-broadcast-elapsed-seconds";
 import { useLanguagePairPreference } from "@/hooks/use-language-pair-preference";
 import {
 	type PublicSessionSegment,
@@ -35,6 +34,7 @@ import {
 	subscribeViewerPreferences,
 	type ViewerTextSizeStep,
 } from "@/lib/viewer-preferences";
+import type { FunctionReturnType } from "@/shared/convex-types";
 import type { BroadcastSpeakerState } from "@/shared/speakers";
 
 export type PublicSessionView = NonNullable<

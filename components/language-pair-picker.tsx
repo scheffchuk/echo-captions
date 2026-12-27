@@ -239,7 +239,6 @@ export function LanguagePairPicker({
 	compact?: boolean;
 	compactSeparator?: string;
 	lowercaseCompact?: boolean;
-	/** `audience`: single-select primary + optional second language. `pair`: multi toggle. */
 	mode?: "pair" | "audience";
 	className?: string;
 }) {

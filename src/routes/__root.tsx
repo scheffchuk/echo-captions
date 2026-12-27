@@ -15,7 +15,6 @@ import { Toasts } from "@/components/ui/toaster";
 import appCss from "../../app/globals.css?url";
 import { getConvexUrl } from "../lib/env";
 
-// Signal orange within sRGB gamut so primary keys stay distinct from danger red.
 const ECHO_KEY_COLOR = { l: 0.65, c: 0.21, h: 43 } as const;
 
 function getConvexOrigin(): string | null {

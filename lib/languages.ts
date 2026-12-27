@@ -69,7 +69,6 @@ function matchBrowserLocale(
 	}
 }
 
-/** Single language for audience viewers (browser locale, else first). */
 export function defaultAudienceLanguage(audienceLanguages: string[]): [string] {
 	if (audienceLanguages.length === 0) {
 		return ["en"];
@@ -83,7 +82,6 @@ export function defaultAudienceLanguage(audienceLanguages: string[]): [string] {
 	return [matched ?? audienceLanguages[0]];
 }
 
-/** Operator preview default: primary + a second language when available. */
 export function defaultLanguagePair(audienceLanguages: string[]): LanguagePair {
 	const [langA] = defaultAudienceLanguage(audienceLanguages);
 

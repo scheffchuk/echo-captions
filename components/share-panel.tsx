@@ -1,22 +1,13 @@
-import { Predicate } from "effect";
 import { Copy, Maximize2, QrCode } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { LazyQRCode } from "@/components/lazy-qr-code";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { useResolvedViewerUrl } from "@/hooks/use-resolved-viewer-url";
 import { cn } from "@/lib/utils";
-import { formatViewerUrlDisplay, getViewerUrl } from "@/lib/viewer-url";
-
-function useResolvedViewerUrl(slug: string): string {
-	const [viewerUrl, setViewerUrl] = useState(`/view/${slug}`);
-
-	useEffect(() => {
-		setViewerUrl(getViewerUrl(slug));
-	}, [slug]);
-
-	return viewerUrl;
-}
+import { formatViewerUrlDisplay } from "@/lib/viewer-url";
 
 export function ProjectQrOverlay({
 	open,
@@ -32,52 +23,7 @@ export function ProjectQrOverlay({
 	eventTitle?: string;
 }) {
 	const dialogRef = useRef<HTMLDialogElement>(null);
-	const handleClose = useEffectEvent(onClose);
-
-	useEffect(() => {
-		const dialog = dialogRef.current;
-
-		if (!dialog) return;
-
-		if (open) {
-			if (!dialog.open) {
-				if (Predicate.isFunction(dialog.showModal)) {
-					dialog.showModal();
-				} else {
-					dialog.setAttribute("open", "");
-				}
-			}
-
-			const handleKeyDown = (event: KeyboardEvent) => {
-				if (event.key === "Escape") {
-					event.preventDefault();
-					handleClose();
-				}
-			};
-
-			const handleBackdropClick = (event: MouseEvent) => {
-				if (event.target === dialog) {
-					handleClose();
-				}
-			};
-
-			window.addEventListener("keydown", handleKeyDown);
-			dialog.addEventListener("click", handleBackdropClick);
-
-			return () => {
-				window.removeEventListener("keydown", handleKeyDown);
-				dialog.removeEventListener("click", handleBackdropClick);
-			};
-		}
-
-		if (dialog.open) {
-			if (Predicate.isFunction(dialog.close)) {
-				dialog.close();
-			} else {
-				dialog.removeAttribute("open");
-			}
-		}
-	}, [open]);
+	useModalDialog(dialogRef, open, onClose);
 
 	if (!open) return null;
 

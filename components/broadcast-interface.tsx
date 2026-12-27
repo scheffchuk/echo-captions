@@ -2,13 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { useMutation, useQuery } from "convex/react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import {
-	type ReactNode,
-	useEffect,
-	useMemo,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import {
 	type BroadcastAudioDevices,
 	BroadcastMicRow,
@@ -24,7 +18,6 @@ import { BroadcastSpeechSettingsDialog } from "@/components/broadcast-speech-set
 import {
 	BroadcastStatusLcd,
 	BroadcastStatusPip,
-	useBroadcastElapsedSeconds,
 } from "@/components/broadcast-status-pip";
 import { CaptionColumnShell, CaptionFeed } from "@/components/caption-feed";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -52,17 +45,18 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatRejectedCaptures } from "@/hooks/broadcast-capture";
 import { ignorePresentedBroadcastError } from "@/hooks/broadcast-model";
+import { useBroadcastElapsedSeconds } from "@/hooks/use-broadcast-elapsed-seconds";
+import { useBroadcastMicDevice } from "@/hooks/use-broadcast-mic-device";
 import {
 	type BroadcastLifecycleStatus,
 	type BroadcastVoiceState,
 	useBroadcastRecording,
 } from "@/hooks/use-broadcast-recording";
 import { useLanguagePairPreference } from "@/hooks/use-language-pair-preference";
+import { useResolvedViewerUrl } from "@/hooks/use-resolved-viewer-url";
 import { useSessionOperatorCommits } from "@/hooks/use-session-operator-commits";
 import {
-	getStoredMicDevice,
 	getStoredPanelOpen,
-	setStoredMicDevice,
 	setStoredPanelOpen,
 	subscribePanelOpen,
 } from "@/lib/broadcast-preferences";
@@ -79,7 +73,6 @@ import {
 } from "@/lib/operator-commit-feed";
 import { getCachedSessionId } from "@/lib/session-id-cache";
 import { cn } from "@/lib/utils";
-import { getViewerUrl } from "@/lib/viewer-url";
 import {
 	buildSessionKeytermLibrary,
 	parseAndValidateKeytermLibrary,
@@ -608,11 +601,7 @@ export function BroadcastWorkspaceView({
 	);
 
 	const [qrOpen, setQrOpen] = useState(false);
-	const [viewerUrl, setViewerUrl] = useState(`/view/${slug}`);
-
-	useEffect(() => {
-		setViewerUrl(getViewerUrl(slug));
-	}, [slug]);
+	const viewerUrl = useResolvedViewerUrl(slug);
 
 	const displayState = deriveBroadcastDisplayState({
 		voiceState,
@@ -839,44 +828,6 @@ function downloadRejectedCaptures(
 	link.download = `echo-rejected-captures-${new Date().toISOString().slice(0, 10)}.txt`;
 	link.click();
 	window.setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function useBroadcastMicDevice(
-	slug: string,
-	audioDevices: BroadcastAudioDevices,
-) {
-	const [deviceId, setDeviceId] = useState("");
-	const defaultDeviceId = audioDevices.devices[0]?.deviceId || "";
-
-	useEffect(() => {
-		if (audioDevices.loading || audioDevices.error) return;
-
-		const preferredDeviceId = deviceId || getStoredMicDevice(slug) || "";
-
-		const nextDeviceId = audioDevices.devices.some(
-			(device) => device.deviceId === preferredDeviceId,
-		)
-			? preferredDeviceId
-			: defaultDeviceId;
-
-		if (nextDeviceId === deviceId) return;
-		setDeviceId(nextDeviceId);
-		setStoredMicDevice(slug, nextDeviceId);
-	}, [
-		audioDevices.devices,
-		audioDevices.error,
-		audioDevices.loading,
-		defaultDeviceId,
-		deviceId,
-		slug,
-	]);
-
-	const handleDeviceChange = (nextDeviceId: string) => {
-		setDeviceId(nextDeviceId);
-		setStoredMicDevice(slug, nextDeviceId);
-	};
-
-	return { deviceId, handleDeviceChange };
 }
 
 function LostBroadcastNotice({

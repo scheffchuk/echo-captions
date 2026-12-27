@@ -72,7 +72,6 @@ async function completeAcceptedCommit(
 
 	if (!target?.workId)
 		throw new Error("Expected one queued translation target");
-	// SAFETY: persisted work ids are workpool ids written by the caption dispatcher.
 	await operator.mutation(internal.captions.targetCompleted, {
 		workId: target.workId as WorkId,
 		context: { acceptedCommitId },

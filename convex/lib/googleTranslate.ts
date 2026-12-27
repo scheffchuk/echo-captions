@@ -21,7 +21,11 @@ import {
 	HttpClientResponse,
 } from "effect/unstable/http";
 import * as jose from "jose";
-import { type DefaultTreeAdapterTypes, parseFragment } from "parse5";
+import {
+	type DefaultTreeAdapterTypes,
+	defaultTreeAdapter,
+	parseFragment,
+} from "parse5";
 import { toGoogleCode } from "../../shared/languages";
 import {
 	MappingIntegrityError,
@@ -173,10 +177,9 @@ function decodeFixedDocument(
 	const fragment = parseFragment(translatedHtml);
 
 	const textValue = (node: DefaultTreeAdapterTypes.Node): string => {
-		if (node.nodeName !== "#text") return "";
+		if (!defaultTreeAdapter.isTextNode(node)) return "";
 
-		// SAFETY: parse5 names text nodes "#text", and only those nodes carry value.
-		return (node as DefaultTreeAdapterTypes.TextNode).value;
+		return node.value;
 	};
 
 	const render = (node: DefaultTreeAdapterTypes.Node): string => {

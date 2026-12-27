@@ -22,17 +22,14 @@ import { type DashboardSession, DashboardView } from "@/components/dashboard";
 import type { Id } from "@/convex/_generated/dataModel";
 
 function asSessionId(raw: string): Id<"sessions"> {
-	// SAFETY: Test-only synthetic Convex ID branded for fixture typing.
 	return raw as Id<"sessions">;
 }
 
 function asBroadcastId(raw: string): Id<"broadcasts"> {
-	// SAFETY: Test-only synthetic Convex ID branded for fixture typing.
 	return raw as Id<"broadcasts">;
 }
 
 function asUserId(raw: string): Id<"users"> {
-	// SAFETY: Test-only synthetic Convex ID branded for fixture typing.
 	return raw as Id<"users">;
 }
 
@@ -152,19 +149,16 @@ describe("DashboardView Option B", () => {
 			expect(screen.getByText("Opening Keynote")).toBeInTheDocument();
 		});
 
-		// Header keys: "+ new event" and "account" share identical size="sm"
 		const newEventBtn = screen.getByRole("button", { name: "New event" });
 		const accountBtn = screen.getByRole("button", { name: "Account" });
 		expect(newEventBtn).toHaveAttribute("data-size", "sm");
 		expect(accountBtn).toHaveAttribute("data-size", "sm");
 
-		// Removed separate header keys & Events LCD counter
 		expect(
 			screen.queryByRole("button", { name: "Sign out" }),
 		).not.toBeInTheDocument();
 		expect(screen.queryByText("SIGNAL")).not.toBeInTheDocument();
 
-		// Live card has single LCD status display, continue button, and audience QR block
 		const liveCard = document.querySelector("[data-live-card]");
 
 		if (!(liveCard instanceof HTMLElement)) {
@@ -191,14 +185,12 @@ describe("DashboardView Option B", () => {
 			}),
 		).toBeInTheDocument();
 
-		// Past & upcoming section always shows search even with 1 idle event
 		expect(screen.getByText("Past & upcoming")).toBeInTheDocument();
 		expect(screen.getByLabelText("Search events")).toBeInTheDocument();
 		expect(
 			screen.getByText("··· holds share link, copy transcript and delete."),
 		).toBeInTheDocument();
 
-		// Idle rows no longer show standalone Open / Share / Transcript / Delete buttons
 		expect(
 			screen.queryByRole("link", { name: "Open" }),
 		).not.toBeInTheDocument();
@@ -274,7 +266,6 @@ describe("DashboardView Option B", () => {
 			expect(screen.getByText("No events")).toBeInTheDocument();
 		});
 
-		// Empty state keeps "+ new event" solely in the header
 		expect(screen.getAllByRole("button", { name: "New event" })).toHaveLength(
 			1,
 		);
@@ -315,15 +306,12 @@ describe("DashboardView Option B", () => {
 			expect(screen.getByText("Morning Workshop")).toBeInTheDocument();
 		});
 
-		// No live card rendered when nothing is live
 		expect(document.querySelector("[data-live-card]")).toBeNull();
 
-		// Search filters rows by title
 		await user.type(screen.getByLabelText("Search events"), "Evening");
 		expect(screen.queryByText("Morning Workshop")).not.toBeInTheDocument();
 		expect(screen.getByText("Evening Panel")).toBeInTheDocument();
 
-		// Clicking overflow button opens menu without navigating away from "/"
 		await user.click(
 			screen.getByRole("button", { name: "More actions for Evening Panel" }),
 		);
@@ -338,7 +326,6 @@ describe("DashboardView Option B", () => {
 
 		await user.click(screen.getByRole("menuitem", { name: /Delete/i }));
 
-		// Opens delete confirmation dialog
 		const confirmDialog = await screen.findByRole("alertdialog");
 		expect(within(confirmDialog).getByText("Delete event")).toBeInTheDocument();
 

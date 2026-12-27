@@ -1,5 +1,4 @@
 import { ChevronDown, KeyRound, LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -11,7 +10,8 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
-import { onSoundChange, setSoundEnabled, soundEnabled } from "@/lib/sound";
+import { useSoundEnabled } from "@/hooks/use-sound-enabled";
+import { setSoundEnabled } from "@/lib/sound";
 
 export function DashboardAccountMenu({
 	onOpenChangePassword,
@@ -20,9 +20,7 @@ export function DashboardAccountMenu({
 	onOpenChangePassword: () => void;
 	onSignOut: () => void;
 }) {
-	const [soundOn, setSoundOn] = useState(() => soundEnabled());
-
-	useEffect(() => onSoundChange(setSoundOn), []);
+	const soundOn = useSoundEnabled();
 
 	return (
 		<DropdownMenu>
