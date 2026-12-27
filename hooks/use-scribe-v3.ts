@@ -30,20 +30,12 @@ export type ScribeV3Handle = {
 	registerHandlers: (handlers: ScribeRealtimeListeners) => () => void;
 };
 
-function attachScribeListeners(
-	connection: ScribeRealtimeConnection,
-	listeners: ScribeRealtimeListeners,
-) {
-	return connection.subscribe(listeners);
-}
-
 export function useScribeV3(
 	baseOptions: ScribeHookBaseOptions,
 ): ScribeV3Handle {
 	const [status, setStatus] = useState<ScribeStatus>("disconnected");
 	const [partialTranscript, setPartialTranscript] = useState("");
 	const connectionRef = useRef<ScribeRealtimeConnection | null>(null);
-	const internalUnsubscribeRef = useRef<(() => void) | null>(null);
 	const optionsRef = useRef(baseOptions);
 
 	useEffect(() => {
@@ -88,11 +80,7 @@ export function useScribeV3(
 		setStatus("connecting");
 		setPartialTranscript("");
 
-		const connection = new ScribeRealtimeConnection(merged);
-		connectionRef.current = connection;
-
-		internalUnsubscribeRef.current?.();
-		internalUnsubscribeRef.current = attachScribeListeners(connection, {
+		const connection = new ScribeRealtimeConnection(merged, {
 			onOpen: () => {
 				if (connectionRef.current === connection) {
 					setStatus("connected");
@@ -126,13 +114,13 @@ export function useScribeV3(
 			onClose: () => {
 				if (connectionRef.current === connection) {
 					connectionRef.current = null;
-					internalUnsubscribeRef.current?.();
-					internalUnsubscribeRef.current = null;
 					setStatus("disconnected");
 					setPartialTranscript("");
 				}
 			},
 		});
+
+		connectionRef.current = connection;
 	}, []);
 
 	const updateKeyterms = useCallback((keyterms: readonly string[]) => {
@@ -155,8 +143,6 @@ export function useScribeV3(
 
 	useEffect(() => {
 		return () => {
-			internalUnsubscribeRef.current?.();
-			internalUnsubscribeRef.current = null;
 			connectionRef.current?.close();
 			connectionRef.current = null;
 		};

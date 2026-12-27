@@ -636,7 +636,10 @@ export class ScribeRealtimeConnection {
 	private closed = false;
 	private audioCleanup: (() => void) | null = null;
 
-	constructor(options: ScribeConnectOptions) {
+	constructor(
+		options: ScribeConnectOptions,
+		initialListeners?: ScribeRealtimeListeners,
+	) {
 		this.sampleRate = options.microphone
 			? TARGET_SAMPLE_RATE
 			: (options.sampleRate ?? TARGET_SAMPLE_RATE);
@@ -645,6 +648,10 @@ export class ScribeRealtimeConnection {
 			options.keytermLibrary && options.keytermLibrary.length > 0
 				? [...options.keytermLibrary]
 				: undefined;
+
+		if (initialListeners) {
+			this.listeners.add(initialListeners);
+		}
 
 		const uri = buildScribeWebSocketUri(options);
 		this.websocket = new WebSocket(uri);
@@ -722,6 +729,8 @@ export class ScribeRealtimeConnection {
 			this.websocket.readyState === WebSocket.OPEN
 		) {
 			this.websocket.close(1000, "User ended session");
+		} else if (this.websocket.readyState === WebSocket.CLOSED) {
+			this.listeners.clear();
 		}
 	}
 
@@ -766,6 +775,8 @@ export class ScribeRealtimeConnection {
 			for (const listener of this.listeners) {
 				listener.onClose?.(event);
 			}
+
+			this.listeners.clear();
 		});
 	}
 

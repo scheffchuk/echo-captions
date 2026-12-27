@@ -6,10 +6,9 @@ Read this before modifying authentication, Convex queries/mutations/actions, pub
 
 Boundaries are lifted into file paths and enforced mechanically by `oxlint.config.ts` and `tools/oxlint/guardrails.mjs`:
 
-1. **Public Audience Viewer & Client UI** (`*.client.ts`, `components/**`, `src/components/**`, `hooks/**`, `src/hooks/**`) — Unauthenticated, untrusted clients on `/view/$slug` and `/display/$slug`.
-   - May read **only** published viewer-safe session metadata and caption segments for a known `slug`.
-   - Must **never** receive operator credentials, `ownerId`, internal provider tokens, raw error stacks, or another session's data.
-   - Server-only modules (`*.server.ts`, `**/server/**`) and Node built-ins are blocked by lint; shared type-only Convex helpers live in `shared/convex-types.ts`.
+1. **Browser Client Bundles & Public Audience Viewer** (`*.client.ts`, `components/**`, `src/components/**`, `hooks/**`, `src/hooks/**`) — Client-side UI for both public viewers (`/view/$slug`, `/display/$slug`) and authenticated operators.
+   - Public viewer routes are unauthenticated, untrusted clients that may read **only** published viewer-safe session metadata and caption segments for a known `slug`, and must **never** receive operator credentials, `ownerId`, internal provider tokens, raw error stacks, or another session's data.
+   - Server-only modules (`*.server.ts`, `**/server/**`) and Node built-ins are blocked by lint across client bundles; shared type-only Convex helpers live in `shared/convex-types.ts`.
    - External subscriptions and browser/DOM effects belong in `hooks/**` or `src/hooks/**` rather than product UI files.
 2. **Authenticated Operator (`/broadcast/$slug`, dashboard, session settings)** — Authenticated via `@convex-dev/auth` (`Scrypt` password credentials in `convex/auth.ts`).
    - Every operator mutation, query, and action **must** call `requireOperatorId(ctx)` (from `convex/lib/auth.ts`) and verify `session.ownerId === operatorId` before reading or mutating session state.

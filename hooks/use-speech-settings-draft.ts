@@ -51,7 +51,7 @@ export function useSpeechSettingsDraft({
 	if (open !== wasOpen) {
 		setWasOpen(open);
 
-		if (!open) {
+		if (open) {
 			setDraftOverride(null);
 			setLibraryOverride(null);
 		}

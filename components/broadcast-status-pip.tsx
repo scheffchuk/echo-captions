@@ -163,12 +163,12 @@ export function BroadcastStatusLcd({
 					className,
 				)}
 			>
-				<div className="flex min-w-0 items-center gap-2">
+				<span className="flex min-w-0 items-center gap-2">
 					<StatusDot state={state} />
 					<span className="truncate text-xs font-semibold tabular-nums tracking-wider">
 						{barHeadline}
 					</span>
-				</div>
+				</span>
 				<span className="shrink-0 truncate text-[11px] opacity-75">
 					{copy.subVerb}
 				</span>
@@ -188,13 +188,15 @@ export function BroadcastStatusLcd({
 			<span className="text-[9px] font-medium uppercase tracking-[0.14em] opacity-65">
 				{copy.tag}
 			</span>
-			<div className="flex items-center gap-2.5">
+			<span className="flex items-center gap-2.5">
 				<StatusDot state={state} />
 				<span className="text-lg font-semibold leading-none tabular-nums tracking-wide">
 					{panelHeadline}
 				</span>
-			</div>
-			<p className="truncate text-[11px] leading-snug opacity-70">{subline}</p>
+			</span>
+			<span className="block truncate text-[11px] leading-snug opacity-70">
+				{subline}
+			</span>
 		</output>
 	);
 }

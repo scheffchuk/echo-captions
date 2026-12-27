@@ -14,38 +14,42 @@ export function useBroadcastMicDevice(
 	slug: string,
 	audioDevices: AudioDeviceListState,
 ) {
-	const [selection, setSelection] = useState<{
+	const [resolved, setResolved] = useState<{
 		slug: string;
 		deviceId: string;
 	} | null>(null);
 
+	const currentDeviceId = resolved?.slug === slug ? resolved.deviceId : "";
 	const defaultDeviceId = audioDevices.devices[0]?.deviceId || "";
+	let deviceId = currentDeviceId;
 
-	const preferredDeviceId =
-		(selection?.slug === slug ? selection.deviceId : "") ||
-		getStoredMicDevice(slug) ||
-		"";
+	if (!audioDevices.loading && !audioDevices.error) {
+		const preferredDeviceId = currentDeviceId || getStoredMicDevice(slug) || "";
 
-	const deviceId =
-		audioDevices.loading || audioDevices.error
+		deviceId = audioDevices.devices.some(
+			(device) => device.deviceId === preferredDeviceId,
+		)
 			? preferredDeviceId
-			: audioDevices.devices.some(
-						(device) => device.deviceId === preferredDeviceId,
-					)
-				? preferredDeviceId
-				: defaultDeviceId;
+			: defaultDeviceId;
+	}
+
+	if (
+		!audioDevices.loading &&
+		!audioDevices.error &&
+		deviceId !== currentDeviceId
+	) {
+		setResolved({ slug, deviceId });
+	}
 
 	useEffect(() => {
 		if (audioDevices.loading || audioDevices.error) return;
 
-		if (!deviceId) return;
-
-		if (getStoredMicDevice(slug) === deviceId) return;
+		if (getStoredMicDevice(slug) === (deviceId || null)) return;
 		setStoredMicDevice(slug, deviceId);
 	}, [audioDevices.error, audioDevices.loading, deviceId, slug]);
 
 	const handleDeviceChange = (nextDeviceId: string) => {
-		setSelection({ slug, deviceId: nextDeviceId });
+		setResolved({ slug, deviceId: nextDeviceId });
 		setStoredMicDevice(slug, nextDeviceId);
 	};
 
