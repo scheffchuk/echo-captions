@@ -30,7 +30,6 @@ function makeTest() {
 type CaptionTest = ReturnType<typeof makeTest>;
 
 const workId = (value: string) => {
-	// SAFETY: fixture strings stand in for workpool ids in tests that do not read the document.
 	return value as WorkId;
 };
 
@@ -153,7 +152,6 @@ describe("Convex-owned caption acceptance", () => {
 		const [target] = await acceptedTargets(t, accepted.acceptedCommitId);
 
 		if (!target?.workId) throw new Error("Expected a translation job");
-		// convex-test gives different Workpools component-local IDs; keep the old job distinct from its retry.
 		const completedWorkId = workId("completed-job");
 		await t.run((ctx) => ctx.db.patch(target._id, { workId: completedWorkId }));
 		await operator.mutation(api.broadcasts.stop, { broadcastId });
@@ -611,7 +609,6 @@ describe("Convex-owned caption acceptance", () => {
 		const [liveTarget] = await acceptedTargets(t, accepted.acceptedCommitId);
 
 		if (!liveTarget) throw new Error("Expected a live translation target");
-		// convex-test generates component-local IDs; distinguish the completed live job from a retry pool job.
 		await t.run((ctx) =>
 			ctx.db.patch(liveTarget._id, { workId: "completed-live-job" }),
 		);

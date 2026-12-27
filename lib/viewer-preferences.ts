@@ -140,7 +140,6 @@ function storedPairForAudience(
 	return null;
 }
 
-/** Audience viewer: stored preference, else single browser-matched language. */
 export function resolveViewerLanguagePair(
 	slug: string,
 	audienceLanguages: string[],
@@ -151,7 +150,6 @@ export function resolveViewerLanguagePair(
 	);
 }
 
-/** Broadcast / operator: stored preference, else primary + second language. */
 export function resolveLanguagePair(
 	slug: string,
 	audienceLanguages: string[],

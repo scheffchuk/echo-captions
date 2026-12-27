@@ -29,9 +29,20 @@ Read before changing product behavior, UI, or backend code:
 - [`DESIGN.md`](./DESIGN.md) — visual tokens, typography, and component rules.
 - [`SECURITY.md`](./SECURITY.md) — trust boundaries, `requireOperatorId` / `ownerId` invariants, and provider key rules.
 
+## File-Path Boundaries
+
+Architecture and runtime constraints are lifted into file paths and enforced by `oxlint.config.ts`:
+- `*.server.ts` — server-only modules allowed to use Node built-ins and server secrets.
+- `*.client.ts` — browser-only modules isolated from server imports and Node built-ins.
+- `*.hot.ts` — allocation-free hot paths (pre-allocate buffers outside functions).
+- `hooks/**` and `src/hooks/**` — home for external subscriptions, DOM observers, and browser/router effects; keep product UI routes and components effect-free.
+- `env.server.ts` / `src/lib/env.ts` — validated environment boundaries (and `convex/effect/config.ts` for Convex runtime config).
+
+When a bug class repeats, encode the invariant as a strict type, lint rule, path boundary, or test rather than adding prose notes here.
+
 ## Verification
 
 Before declaring any task done:
-1. Run `pnpm verify` (`tsc --noEmit`, `biome check .`, `oxlint`, `vitest run`, `vite build`) and confirm exit code 0.
+1. Run `pnpm verify` (`tsc --noEmit`, `biome check .`, `oxlint --deny-warnings`, `vitest run`, `vite build`, `pnpm check:md`) and confirm exit code 0.
 2. For UI changes, use `agent-browser` (`pnpm add -g agent-browser && agent-browser install`; run `agent-browser skills get core` before first use): open the dev server, snapshot, click through the changed flow, and verify zero console/runtime errors.
 3. For changes touching `convex/` or auth, verify authorization coverage in `convex/authz.test.ts`.

@@ -168,6 +168,7 @@ function useCreateEventForm(
 
 			try {
 				const { slug } = await createSession(createSessionInput(value));
+				formApi.reset(DEFAULT_FORM_VALUES);
 				onCreated(slug);
 			} catch (err) {
 				if (err instanceof TranslationMappingInputError) {
@@ -326,7 +327,8 @@ export function CreateEventFormView({
 
 	const form = useCreateEventForm(createSession, (slug) => {
 		setOpen(false);
-		reset();
+		setCurrentStep(0);
+		setDirection(1);
 		onCreated(slug);
 	});
 

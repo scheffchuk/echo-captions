@@ -26,6 +26,5 @@ export function getSegmentDisplay(segment: CaptionSegment, code: string) {
 		return { text: translated, pending: false };
 	}
 
-	// Missing target (partial failure) or in-flight/failed — show source as pending.
 	return { text: segment.sourceText, pending: true };
 }

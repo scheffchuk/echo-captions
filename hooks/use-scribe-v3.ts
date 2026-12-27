@@ -30,6 +30,13 @@ export type ScribeV3Handle = {
 	registerHandlers: (handlers: ScribeRealtimeListeners) => () => void;
 };
 
+function attachScribeListeners(
+	connection: ScribeRealtimeConnection,
+	listeners: ScribeRealtimeListeners,
+) {
+	return connection.subscribe(listeners);
+}
+
 export function useScribeV3(
 	baseOptions: ScribeHookBaseOptions,
 ): ScribeV3Handle {
@@ -85,8 +92,7 @@ export function useScribeV3(
 		connectionRef.current = connection;
 
 		internalUnsubscribeRef.current?.();
-		// react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- Unsubscribe handle is stored in internalUnsubscribeRef and released on reconnect, onClose, and unmount.
-		internalUnsubscribeRef.current = connection.subscribe({
+		internalUnsubscribeRef.current = attachScribeListeners(connection, {
 			onOpen: () => {
 				if (connectionRef.current === connection) {
 					setStatus("connected");

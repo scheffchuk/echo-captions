@@ -34,7 +34,6 @@ describe("BroadcastSpeechSettingsDialogView", () => {
 			screen.getByText(/4 glossary terms are also prompted automatically/),
 		).toBeInTheDocument();
 
-		// Toggling background audio filter turns off diarization & speaker names.
 		const filterSwitch = screen.getByRole("switch", {
 			name: /Filter background audio/i,
 		});
@@ -45,7 +44,6 @@ describe("BroadcastSpeechSettingsDialogView", () => {
 			screen.getByRole("switch", { name: /Identify speakers/i }),
 		).toBeDisabled();
 
-		// Add vocabulary library terms.
 		const libraryInput = screen.getByLabelText("Vocabulary library");
 		await user.type(libraryInput, "ElevenLabs\nScribe v3");
 

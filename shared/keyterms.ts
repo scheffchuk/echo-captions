@@ -8,10 +8,6 @@ export const MAX_KEYTERM_LIBRARY_TERMS = 10_000;
 
 export const MAX_KEYTERM_LIBRARY_TERM_CHARS = 50;
 
-/**
- * Stay comfortably under both ElevenLabs' 2 MB wire limit and Convex's 1 MB
- * single-document limit.
- */
 export const MAX_KEYTERM_LIBRARY_BYTES = 750_000;
 
 export type KeytermLibraryParseResult =
@@ -34,13 +30,6 @@ function utf8ByteLength(value: string): number {
 	return new TextEncoder().encode(value).byteLength;
 }
 
-/**
- * Extracts unique source terms from a session's glossary mappings and splits
- * them into:
- * - `keyterms`: fits ElevenLabs realtime `keyterms` limits (<=100 terms, <=1000 chars total)
- * - `overflowForLibrary`: remaining valid terms (<=50 chars) that can spill into
- *   Scribe v3 Live's `keyterm_library`.
- */
 export function partitionGlossaryKeyterms(
 	mappings: readonly TranslationMapping[] | undefined,
 ) {
@@ -79,10 +68,6 @@ export function partitionGlossaryKeyterms(
 	return { keyterms, overflowForLibrary };
 }
 
-/**
- * Parses and validates newline-separated (or comma-separated on single line)
- * domain vocabulary terms for Scribe v3 Live's `keyterm_library`.
- */
 export function parseAndValidateKeytermLibrary(
 	rawText: string,
 ): KeytermLibraryParseResult {
@@ -132,10 +117,6 @@ export function parseAndValidateKeytermLibrary(
 	return { ok: true, terms, normalizedText };
 }
 
-/**
- * Combines explicit keyterm library terms with any overflow glossary terms,
- * respecting ElevenLabs' 10,000-term / 50-char / byte limits.
- */
 export function buildSessionKeytermLibrary(
 	libraryTerms: readonly string[] | undefined,
 	overflowGlossaryTerms: readonly string[] | undefined,

@@ -1,12 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useConvex, useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { ChevronRight } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import {
 	type BroadcastDisplayState,
 	BroadcastStatusLcd,
-	useBroadcastElapsedSeconds,
 } from "@/components/broadcast-status-pip";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DashboardAccountMenu } from "@/components/dashboard-account-menu";
@@ -31,6 +29,7 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useBroadcastElapsedSeconds } from "@/hooks/use-broadcast-elapsed-seconds";
 import {
 	formatElapsedSeconds,
 	formatLanguageRoute,
@@ -38,6 +37,7 @@ import {
 import { getPublicConvexError } from "@/lib/expected-errors";
 import { getCommonLanguageName } from "@/lib/languages";
 import { setCachedSessionId } from "@/lib/session-id-cache";
+import type { FunctionReturnType } from "@/shared/convex-types";
 import { useOperatorSessionActions } from "../src/lib/auth/operator";
 
 const loadCreateEventForm = () =>
@@ -456,7 +456,6 @@ export function DashboardView({
 
 	const [searchQuery, setSearchQuery] = useState("");
 
-	// Kept separate from shareOpen so the dialog content survives its close animation.
 	const [createdSlug, setCreatedSlug] = useState<string | null>(null);
 	const [shareOpen, setShareOpen] = useState(false);
 

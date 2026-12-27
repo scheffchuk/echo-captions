@@ -322,8 +322,6 @@ describe("CaptionFeed auto-scroll", () => {
 
 		expect(initialHeaders).toEqual(["Speaker 1", "Speaker 2", "Speaker 3"]);
 
-		// Merge speaker_1 into speaker_0 and infer Dana Kim as speaker_0's name:
-		// seg-1 and seg-2 now share "Dana Kim", so seg-2's redundant header collapses.
 		rerender(
 			<CaptionFeed
 				items={items}

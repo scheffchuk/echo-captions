@@ -1,6 +1,5 @@
 import type { CaptionSegment } from "@/lib/segment-display";
 
-/** Convex `listBySession` returns newest-first; feed UI wants oldest→newest. */
 export function segmentsToFeedItems(
 	newestFirst: readonly (CaptionSegment & { _id: string })[] | undefined,
 ) {

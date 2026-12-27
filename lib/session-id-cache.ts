@@ -16,7 +16,6 @@ export function getCachedSessionId(slug: string): Id<"sessions"> | undefined {
 
 		if (!stored) return undefined;
 
-		// SAFETY: only values written by setCachedSessionId (Convex Id<"sessions">) are stored under this prefix.
 		const sessionId = stored as Id<"sessions">;
 		memoryCache.set(slug, sessionId);
 
@@ -33,7 +32,5 @@ export function setCachedSessionId(slug: string, sessionId: Id<"sessions">) {
 
 	try {
 		window.sessionStorage.setItem(`${STORAGE_PREFIX}${slug}`, sessionId);
-	} catch {
-		// Ignore storage quota / private mode failures.
-	}
+	} catch {}
 }

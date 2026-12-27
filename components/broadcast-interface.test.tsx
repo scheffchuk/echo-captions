@@ -81,6 +81,10 @@ function WorkspaceHarness({
 		overrides.glossaryOpen ?? false,
 	);
 
+	const [defaultStartedAt] = useState(
+		() => Date.now() - 42 * 60 * 1000 - 18 * 1000,
+	);
+
 	const isConnected = overrides.isConnected ?? false;
 
 	const defaultRecordPress = () => {
@@ -101,9 +105,7 @@ function WorkspaceHarness({
 			isConnected={isConnected}
 			voiceState={isConnected ? "recording" : "idle"}
 			broadcastStatus={isConnected ? "active" : undefined}
-			broadcastStartedAt={
-				isConnected ? Date.now() - 42 * 60 * 1000 - 18 * 1000 : null
-			}
+			broadcastStartedAt={isConnected ? defaultStartedAt : null}
 			deviceId="mic-1"
 			onDeviceChange={vi.fn()}
 			audioDevices={audioDevicesFixture}
@@ -238,7 +240,6 @@ describe("BroadcastWorkspaceView Option C", () => {
 		expect(hideButton).toHaveAttribute("aria-controls", BROADCAST_PANEL_ID);
 		expect(hideButton).toHaveAttribute("aria-keyshortcuts", "\\");
 
-		// Collapse via backslash shortcut
 		fireEvent.keyDown(document.body, { key: "\\" });
 
 		await waitFor(() => {
@@ -250,13 +251,11 @@ describe("BroadcastWorkspaceView Option C", () => {
 		});
 		expect(localStorage.getItem("echo-broadcast-panel-open")).toBe("false");
 
-		// Status pip is visible and announced as live status while collapsed
 		const statuses = screen.getAllByRole("status");
 		expect(statuses.some((node) => node.textContent?.includes("Ready"))).toBe(
 			true,
 		);
 
-		// Remounting restores the collapsed state from localStorage
 		view.unmount();
 		renderWorkspace();
 
@@ -268,7 +267,6 @@ describe("BroadcastWorkspaceView Option C", () => {
 			).toHaveAttribute("aria-expanded", "false");
 		});
 
-		// Re-open via click on the 40px edge tab
 		await user.click(
 			within(getDesktopRail()).getByRole("button", {
 				name: "Show control panel",
@@ -293,7 +291,6 @@ describe("BroadcastWorkspaceView Option C", () => {
 
 		const rail = getDesktopRail();
 
-		// 1. Editing the title input
 		await user.click(
 			within(rail).getByRole("button", { name: "Product keynote 2026" }),
 		);
@@ -309,7 +306,6 @@ describe("BroadcastWorkspaceView Option C", () => {
 		).toHaveAttribute("aria-expanded", "true");
 		await user.keyboard("{Escape}");
 
-		// 2. Typing in a textarea or contenteditable
 		const textarea = document.createElement("textarea");
 		document.body.appendChild(textarea);
 		textarea.focus();
@@ -330,7 +326,6 @@ describe("BroadcastWorkspaceView Option C", () => {
 		).toHaveAttribute("aria-expanded", "true");
 		editable.remove();
 
-		// 3. While the preview language popover is open
 		await user.click(
 			within(rail).getByRole("button", { name: "Display languages" }),
 		);
@@ -353,20 +348,17 @@ describe("BroadcastWorkspaceView Option C", () => {
 			).toHaveAttribute("aria-expanded", "false");
 		});
 
-		// Live status pip shows LIVE with elapsed timer
 		const statuses = screen.getAllByRole("status");
 		expect(
 			statuses.some((node) => /LIVE 00:42:1[89]/.test(node.textContent ?? "")),
 		).toBe(true);
 
-		// Press Space while collapsed -> opens Stop confirmation dialog
 		fireEvent.keyDown(document.body, { key: " ", code: "Space" });
 
 		await waitFor(() => {
 			expect(screen.getByText("Stop broadcasting?")).toBeInTheDocument();
 		});
 
-		// Backslash is ignored while Stop confirmation dialog is open
 		fireEvent.keyDown(document.body, { key: "\\" });
 		expect(
 			within(getDesktopRail()).getByRole("button", {

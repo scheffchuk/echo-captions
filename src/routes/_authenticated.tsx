@@ -5,9 +5,10 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { PageLoading } from "@/components/loading-states";
 import { api } from "@/convex/_generated/api";
+import { useNavigationEffect } from "@/hooks/use-navigation-effect";
 import { useClientAuth } from "../lib/auth/client";
 import {
 	getOperatorAccessState,
@@ -91,15 +92,16 @@ function RedirectToLogin({
 		replace: true;
 	}) => void;
 }) {
-	useEffect(() => {
-		if (location.pathname === "/login") return;
-
-		navigate({
+	useNavigationEffect(
+		location.pathname !== "/login",
+		navigate,
+		{
 			to: "/login",
 			search: { redirect: location.href },
 			replace: true,
-		});
-	}, [location.href, location.pathname, navigate]);
+		},
+		{ triggerKey: location.href },
+	);
 
 	return <PageLoading />;
 }

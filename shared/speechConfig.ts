@@ -37,13 +37,6 @@ export const DEFAULT_SPEECH_CONFIG: SessionSpeechConfig = {
 	transcriptEdit: "",
 };
 
-/**
- * Resolves a stored or partial session speech configuration into a valid
- * Scribe v3 Live configuration, enforcing ElevenLabs API mutual exclusions:
- * - `filter_background_audio` cannot be combined with `diarize` or `include_timestamps`.
- * - `infer_speaker_names` requires `diarize` and cannot be combined with `entity_redaction`.
- * - `transcript_edit` cannot be combined with `entity_detection` or `entity_redaction`.
- */
 export function resolveSessionSpeechConfig(
 	input?: PartialSessionSpeechConfig | null,
 ): SessionSpeechConfig {

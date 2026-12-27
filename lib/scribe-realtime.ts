@@ -369,11 +369,6 @@ export type ScribeRealtimeListeners = {
 	onInsufficientAudioActivityError?: (data: ScribeErrorPayload) => void;
 };
 
-/**
- * Builds the `wss://.../v1/speech-to-text/realtime` URL for Scribe v3 Live,
- * automatically respecting ElevenLabs mutual-exclusion constraints so invalid
- * parameter combinations are never sent over the wire.
- */
 export function buildScribeWebSocketUri(options: ScribeConnectOptions): string {
 	const baseUri = (options.baseUri ?? DEFAULT_SCRIBE_BASE_URI).replace(
 		/\/+$/,
@@ -449,7 +444,6 @@ export function buildScribeWebSocketUri(options: ScribeConnectOptions): string {
 		params.append("multilang_mode", "true");
 	}
 
-	// ElevenLabs rejects filter_background_audio combined with include_timestamps or diarize.
 	if (options.includeTimestamps && !filterBackgroundAudio) {
 		params.append("include_timestamps", "true");
 	}

@@ -1,5 +1,5 @@
 import { useAction, useMutation } from "convex/react";
-import { createContext, type ReactNode, useContext, useRef } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import {
 	type ScribeHookBaseOptions,
@@ -52,7 +52,6 @@ type BroadcastAdapters = {
 const BroadcastAdaptersContext =
 	createContext<BroadcastAdapters>(nativeAdapters);
 
-/** Internal transport seam; each mounted tree keeps the same hook adapters. */
 export function BroadcastAdaptersProvider({
 	adapters,
 	children,
@@ -60,9 +59,9 @@ export function BroadcastAdaptersProvider({
 	adapters: BroadcastAdapters;
 	children: ReactNode;
 }) {
-	const initial = useRef(adapters);
+	const [initial] = useState(adapters);
 
-	if (initial.current !== adapters)
+	if (initial !== adapters)
 		throw new Error(
 			"Broadcast hook adapters cannot change within a mounted tree",
 		);

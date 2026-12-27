@@ -59,11 +59,6 @@ function mappingIsBlank(mapping: TranslationMapping): boolean {
 	return !mapping.term && !mapping.targetLanguage && !mapping.translation;
 }
 
-/**
- * Return the canonical representation stored in a Mapping revision.
- * Blank rows are useful while editing in the browser and are discarded; a
- * partially filled row is rejected so it can never become an implicit rule.
- */
 export function canonicalizeTranslationMappings(
 	mappings: ReadonlyArray<TranslationMapping>,
 	audienceLanguages: ReadonlyArray<string>,

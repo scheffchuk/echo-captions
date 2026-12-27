@@ -28,12 +28,10 @@ import type { CaptionFeedItem } from "@/lib/caption-feed-items";
 import type { LanguagePair } from "@/lib/languages";
 
 function asSessionId(raw: string): Id<"sessions"> {
-	// SAFETY: Test-only synthetic Convex ID branded for fixture typing.
 	return raw as Id<"sessions">;
 }
 
 function asBroadcastId(raw: string): Id<"broadcasts"> {
-	// SAFETY: Test-only synthetic Convex ID branded for fixture typing.
 	return raw as Id<"broadcasts">;
 }
 
@@ -158,7 +156,6 @@ describe("ViewerInterfaceView Option B", () => {
 
 		render(<ViewerHarness initialSession={makePublicSession()} />);
 
-		// Quiet status line: NOT STARTED pip + muted title, no header bar / power LED / Standby card
 		const status = screen.getByRole("status");
 		expect(status).toHaveTextContent("NOT STARTED");
 		expect(screen.getByText("Product keynote 2026")).toBeInTheDocument();
@@ -166,7 +163,6 @@ describe("ViewerInterfaceView Option B", () => {
 		expect(document.querySelector("[data-power-led]")).toBeNull();
 		expect(screen.queryByText("Standby")).not.toBeInTheDocument();
 
-		// Waiting copy and full-width tappable language buttons
 		expect(
 			screen.getByText("Captions start when the speaker goes live."),
 		).toBeInTheDocument();
@@ -181,7 +177,6 @@ describe("ViewerInterfaceView Option B", () => {
 		expect(japaneseBtn).toHaveAttribute("aria-pressed", "true");
 		expect(japaneseBtn).toHaveAttribute("data-tone", "primary");
 
-		// Bottom key reflects chosen language
 		const bottomKey = screen.getByRole("button", {
 			name: /Caption settings \(日本語\)/,
 		});
@@ -189,7 +184,6 @@ describe("ViewerInterfaceView Option B", () => {
 		expect(bottomKey).toHaveAttribute("aria-haspopup", "dialog");
 		expect(bottomKey).toHaveAttribute("aria-expanded", "false");
 
-		// Speaker goes live -> switches immediately to Japanese captions with LIVE elapsed pip
 		await user.click(screen.getByRole("button", { name: "Simulate go live" }));
 
 		expect(screen.getByRole("status")).toHaveTextContent(/LIVE 00:42:1[89]/);
@@ -246,17 +240,14 @@ describe("ViewerInterfaceView Option B", () => {
 		const sheet = await screen.findByRole("dialog");
 		expect(bottomKey).toHaveAttribute("aria-expanded", "true");
 
-		// Switch language to Japanese
 		await user.click(within(sheet).getByRole("button", { name: /日本語/ }));
 		expect(screen.getByText("こんにちは世界")).toBeInTheDocument();
 
-		// Select Extra large text size (2.0)
 		await user.click(
 			within(sheet).getByRole("radio", { name: "Extra large text" }),
 		);
 		expect(localStorage.getItem("echo-viewer-text-size")).toBe("2");
 
-		// Toggle High contrast
 		const contrastSwitch = within(sheet).getByRole("switch", {
 			name: "High contrast",
 		});
@@ -265,7 +256,6 @@ describe("ViewerInterfaceView Option B", () => {
 		expect(localStorage.getItem("echo-viewer-high-contrast")).toBe("true");
 		expect(document.querySelector("main")).toHaveClass("viewer-high-contrast");
 
-		// Escape closes the sheet
 		fireEvent.keyDown(document.body, { key: "Escape" });
 
 		await waitFor(() => {
@@ -289,7 +279,6 @@ describe("ViewerInterfaceView Option B", () => {
 
 		const items = [makeFeedItem("seg_1", "English text", "日本語テキスト")];
 
-		// Phone viewport with stored 2-language pair: only first column renders, no side-by-side key
 		const { unmount } = render(
 			<ViewerHarness
 				initialSession={liveSession}
@@ -307,7 +296,6 @@ describe("ViewerInterfaceView Option B", () => {
 
 		unmount();
 
-		// Wide viewport: shows side-by-side toggle and renders both columns when enabled
 		render(
 			<ViewerHarness
 				initialSession={liveSession}

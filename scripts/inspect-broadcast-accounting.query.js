@@ -1,6 +1,5 @@
 import { query } from "convex:/_system/repl/wrappers.js";
 
-// Read-only, bounded audit. A partial result must never authorize rollout.
 export default query({
 	handler: async (ctx) => {
 		const commits = await ctx.db.query("acceptedCommits").take(501);
@@ -9,7 +8,6 @@ export default query({
 		const obligations = new Map();
 
 		for (const commit of commits) {
-			// Old repairs also count before the pause has drained them.
 			if (commit.status === "pending" && commit.targetCount > 0) {
 				obligations.set(
 					commit.broadcastId,

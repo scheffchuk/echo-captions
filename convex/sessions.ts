@@ -605,7 +605,6 @@ export const create = mutation({
 
 export const listMine = query({
 	args: {},
-	// null = signed out (logout re-runs this subscription); [] = no events
 	returns: v.union(v.array(sessionViewValidator), v.null()),
 	handler: async (ctx) => {
 		const ownerId = await getCurrentOperatorId(ctx);

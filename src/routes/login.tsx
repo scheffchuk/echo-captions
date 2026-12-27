@@ -1,12 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Predicate } from "effect";
-import {
-	type FormEvent,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { EchoWordmark } from "@/components/echo-wordmark";
 import { PageLoading } from "@/components/loading-states";
 import { OperatorChrome } from "@/components/operator-chrome";
@@ -20,6 +14,7 @@ import {
 	PasswordInputControl,
 	PasswordInputToggle,
 } from "@/components/ui/password-input";
+import { useNavigationEffect } from "@/hooks/use-navigation-effect";
 import {
 	getOperatorAuthErrorMessage,
 	type LoginFlow,
@@ -69,18 +64,13 @@ export function LoginView({
 	} = auth;
 
 	const destination = normalizeReturnTo(redirect, getBrowserOrigin());
-	const hasNavigated = useRef(false);
 
-	useEffect(() => {
-		if (
-			status === "authenticated" &&
-			isOperator === true &&
-			!hasNavigated.current
-		) {
-			hasNavigated.current = true;
-			void navigate({ href: destination });
-		}
-	}, [destination, isOperator, navigate, status]);
+	useNavigationEffect(
+		status === "authenticated" && isOperator === true,
+		navigate,
+		{ href: destination },
+		{ once: true, triggerKey: destination },
+	);
 
 	if (status === "authenticated" && isOperator === false) {
 		return <OperatorAccessDenied onSignOut={signOut} />;

@@ -1,9 +1,9 @@
 import { usePaginatedQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { useMemo } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { segmentsToFeedItems } from "@/lib/caption-feed-items";
+import type { FunctionReturnType } from "@/shared/convex-types";
 
 export type PublicSessionSegment = FunctionReturnType<
 	typeof api.segments.listBySession

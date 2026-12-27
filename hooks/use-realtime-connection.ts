@@ -679,14 +679,12 @@ export function useRealtimeConnection({
 			)
 				return;
 
-			// Flush any pending diarized commits so stopping or disconnecting never loses speech.
 			if (pendingDiarization.size > 0) {
 				flushReadyDiarizedSegments(true);
 			}
 
 			clearAllDiarizationTimeouts();
 
-			// Never flush unredacted text if entity redaction was requested.
 			if (awaitsEdit && pendingTransforms.length > 0) {
 				for (const pending of pendingTransforms.splice(0)) {
 					emitResolvedCommit({
@@ -1083,8 +1081,6 @@ export function useRealtimeConnection({
 
 				if (!waiter || waiter.generation !== generation) return;
 				disconnectWaiterRef.current = null;
-				// Keep the native close barrier: its own CLOSE listener mutates the
-				// hook's connection reference. Reuse is safe only after that event.
 
 				if (activeGenerationRef.current === generation) {
 					activeGenerationRef.current = null;
@@ -1265,7 +1261,6 @@ export function useRealtimeConnection({
 		[deviceId, getScribeToken, disconnect],
 	);
 
-	// Sync keyterm changes mid-session via Scribe v3 Live's `update_keyterms` message.
 	const keytermsKey = useMemo(
 		() => JSON.stringify(connectConfig?.keyterms ?? []),
 		[connectConfig?.keyterms],

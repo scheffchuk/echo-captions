@@ -35,9 +35,6 @@ type RawSpeakerTurn = {
 	rawStart: number;
 };
 
-/**
- * Resolves a speaker ID through any chained `speakers_merged` redirects.
- */
 export function resolveCanonicalSpeakerId(
 	speakerId: string | null | undefined,
 	aliases: SpeakerAliases | undefined,
@@ -60,10 +57,6 @@ export function resolveCanonicalSpeakerId(
 	return current;
 }
 
-/**
- * Records a `speakers_merged` event (`fromSpeakerId` -> `toSpeakerId`) and
- * flattens existing aliases so chained merges stay O(1) to look up.
- */
 export function applySpeakerMerge(
 	aliases: SpeakerAliases,
 	fromSpeakerId: string,
@@ -91,10 +84,6 @@ export function applySpeakerMerge(
 	return next;
 }
 
-/**
- * Formats a speaker ID for human-readable display using inferred names first,
- * falling back to 1-based "Speaker N" labels for Scribe's `speaker_0` IDs.
- */
 export function formatSpeakerLabel(
 	speakerId: string | null | undefined,
 	aliases?: SpeakerAliases,
@@ -121,9 +110,6 @@ export function formatSpeakerLabel(
 	return canonical;
 }
 
-/**
- * Selects the dominant speaker ID from a committed segment's diarized words.
- */
 export function dominantSpeakerFromWords(
 	words: readonly DiarizedWordLike[] | null | undefined,
 	aliases?: SpeakerAliases,
@@ -153,9 +139,6 @@ export function dominantSpeakerFromWords(
 	return bestId;
 }
 
-/**
- * Selects the most recent active speaker ID from a partial transcript's draft words.
- */
 export function latestSpeakerFromWords(
 	words: readonly DiarizedWordLike[] | null | undefined,
 	aliases?: SpeakerAliases,
@@ -177,16 +160,6 @@ export function latestSpeakerFromWords(
 	return undefined;
 }
 
-/**
- * Splits a diarized segment's word array into ordered single-speaker turns.
- *
- * When zero or one canonical speaker appears in the segment, preserves
- * `fallbackText` verbatim so punctuation and entity offsets remain exact.
- * When two or more canonical speakers talk within the same segment, groups
- * contiguous words by canonical speaker ID (respecting `aliases`) while
- * keeping spacing, audio events, and unattributed tokens attached to the
- * active turn.
- */
 export function splitDiarizedWordsIntoTurns(
 	words: readonly DiarizedWordLike[] | null | undefined,
 	fallbackText: string,
@@ -333,11 +306,6 @@ export function splitDiarizedWordsIntoTurns(
 	return result;
 }
 
-/**
- * Assigns segment-level detected entities to the split speaker turn(s) whose
- * character span contains them, rebasing `startChar`/`endChar` to each turn's
- * trimmed text.
- */
 export function partitionEntitiesByTurns<T extends CharacterSpanEntity>(
 	entities: readonly T[] | null | undefined,
 	turns: readonly DiarizedSpeakerTurn[],

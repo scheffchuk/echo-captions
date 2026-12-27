@@ -7,15 +7,16 @@
 	"scripts": {
 		"build": "vite build",
 		"build:vercel": "node scripts/vercel-build.mjs",
+		"check:md": "node scripts/check-markdown-allowlist.mjs",
 		"dev": "vite dev",
 		"dev:convex": "convex dev",
 		"doctor": "npx react-doctor@latest",
 		"lint": "biome check .",
-		"lint:oxlint": "oxlint",
+		"lint:oxlint": "oxlint --deny-warnings",
 		"start": "node .output/server/index.mjs",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
-		"verify": "pnpm typecheck && pnpm lint && pnpm lint:oxlint && pnpm test && pnpm build"
+		"verify": "pnpm typecheck && pnpm lint && pnpm lint:oxlint && pnpm test && pnpm build && pnpm check:md"
 	},
 	"dependencies": {
 		"@auth/core": "0.41.3",

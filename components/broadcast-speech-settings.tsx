@@ -5,7 +5,7 @@ import {
 } from "@ui-sdk/react/segmented-control";
 import { Switch as SdkSwitch, SwitchThumb } from "@ui-sdk/react/switch";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,17 +30,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useSpeechSettingsDraft } from "@/hooks/use-speech-settings-draft";
 import { getPublicConvexError } from "@/lib/expected-errors";
 import { haptic } from "@/lib/haptics";
 import {
 	MAX_KEYTERM_LIBRARY_TERM_CHARS,
 	MAX_KEYTERM_LIBRARY_TERMS,
-	parseAndValidateKeytermLibrary,
+	type parseAndValidateKeytermLibrary,
 } from "@/shared/keyterms";
 import {
 	MAX_TRANSCRIPT_EDIT_CHARS,
 	type PartialSessionSpeechConfig,
-	resolveSessionSpeechConfig,
 	type SessionSpeechConfig,
 	type SpeechCommitStrategy,
 	type SpeechEntityCategory,
@@ -82,21 +82,6 @@ const COMMIT_OPTIONS: ReadonlyArray<{
 	{ value: "turn_prediction", label: "Turn prediction" },
 	{ value: "vad", label: "Silence (VAD)" },
 ];
-
-function configsEqual(a: SessionSpeechConfig, b: SessionSpeechConfig): boolean {
-	return (
-		a.commitStrategy === b.commitStrategy &&
-		a.multilangMode === b.multilangMode &&
-		a.diarize === b.diarize &&
-		a.inferSpeakerNames === b.inferSpeakerNames &&
-		a.filterBackgroundAudio === b.filterBackgroundAudio &&
-		a.noVerbatim === b.noVerbatim &&
-		a.entityDetection === b.entityDetection &&
-		a.entityRedaction === b.entityRedaction &&
-		a.entityRedactionMode === b.entityRedactionMode &&
-		a.transcriptEdit === b.transcriptEdit
-	);
-}
 
 function isEntityCategory(value: string): value is SpeechEntityCategory {
 	return (
@@ -593,61 +578,27 @@ export function BroadcastSpeechSettingsDialogView({
 		libraryChanged: boolean,
 	) => Promise<void>;
 }) {
-	const savedConfig = useMemo(
-		() => resolveSessionSpeechConfig(initialConfig),
-		[initialConfig],
-	);
-
-	const [draft, setDraft] = useState<SessionSpeechConfig>(savedConfig);
-	const [libraryText, setLibraryText] = useState(initialLibraryText);
 	const [saving, setSaving] = useState(false);
-	const wasOpenRef = useRef(false);
-	const libraryHydratedRef = useRef(false);
 
-	useEffect(() => {
-		if (!open) {
-			wasOpenRef.current = false;
-			libraryHydratedRef.current = false;
-
-			return;
-		}
-
-		if (!wasOpenRef.current) {
-			setDraft(savedConfig);
-			wasOpenRef.current = true;
-		}
-
-		if (libraryLoaded && !libraryHydratedRef.current) {
-			setLibraryText(initialLibraryText);
-			libraryHydratedRef.current = true;
-		}
-	}, [open, savedConfig, libraryLoaded, initialLibraryText]);
-
-	const parsedLibrary = useMemo(
-		() => parseAndValidateKeytermLibrary(libraryText),
-		[libraryText],
-	);
-
-	const normalizedDraft = useMemo(
-		() => resolveSessionSpeechConfig(draft),
-		[draft],
-	);
-
-	const configDirty = !configsEqual(normalizedDraft, savedConfig);
-
-	const libraryDirty =
-		libraryHydratedRef.current &&
-		(parsedLibrary.ok
-			? parsedLibrary.normalizedText !== initialLibraryText
-			: true);
-
-	const isDirty = configDirty || libraryDirty;
-	const hasTranscriptEdit = normalizedDraft.transcriptEdit.length > 0;
-	const hasEntityRedaction = normalizedDraft.entityRedaction !== "off";
-	const transcriptEditLength = Array.from(draft.transcriptEdit).length;
-
-	const transcriptEditTooLong =
-		transcriptEditLength > MAX_TRANSCRIPT_EDIT_CHARS;
+	const {
+		draft,
+		setDraft,
+		libraryText,
+		setLibraryText,
+		parsedLibrary,
+		normalizedDraft,
+		libraryDirty,
+		isDirty,
+		hasTranscriptEdit,
+		hasEntityRedaction,
+		transcriptEditLength,
+		transcriptEditTooLong,
+	} = useSpeechSettingsDraft({
+		open,
+		initialConfig,
+		initialLibraryText,
+		libraryLoaded,
+	});
 
 	const canSave =
 		!saving && !isLive && isDirty && parsedLibrary.ok && !transcriptEditTooLong;
