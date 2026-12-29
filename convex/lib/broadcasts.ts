@@ -744,6 +744,7 @@ export async function syncBroadcastSpeakers(
 ) {
 	const ownerId = await requireCurrentOperatorId(ctx);
 	const broadcast = await getOwnedBroadcast(ctx, args.broadcastId, ownerId);
+	await getAvailableOwnedSession(ctx, broadcast.sessionId, ownerId);
 
 	const existing = await ctx.db
 		.query("broadcastSpeakers")
