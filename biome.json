@@ -28,6 +28,8 @@
 			"!.nitro",
 			"!.tanstack",
 			"!dist",
+			"!playwright-report",
+			"!test-results",
 			"!tools/oxlint"
 		]
 	},

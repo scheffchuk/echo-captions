@@ -20,6 +20,7 @@ export default defineConfig({
 					include: ["**/*.{test,spec}.{ts,tsx}"],
 					exclude: [
 						"hooks/use-realtime-connection.native.test.tsx",
+						"e2e/**",
 						"node_modules/**",
 					],
 				},
