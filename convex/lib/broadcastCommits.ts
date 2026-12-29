@@ -150,12 +150,13 @@ export async function acceptBroadcastCommit(
 
 	const existingAccepted = await ctx.db
 		.query("acceptedCommits")
-		.withIndex("by_commit_id", (q) => q.eq("commitId", commitId))
+		.withIndex("by_session_id_and_commit_id", (q) =>
+			q.eq("sessionId", args.sessionId).eq("commitId", commitId),
+		)
 		.first();
 
 	if (existingAccepted) {
 		if (
-			existingAccepted.sessionId !== args.sessionId ||
 			existingAccepted.broadcastId !== args.broadcastId ||
 			existingAccepted.commitOrdinal !== args.commitOrdinal ||
 			existingAccepted.sourceText !== sourceText ||
@@ -349,13 +350,12 @@ export async function retryBroadcastCommit(
 	ctx: MutationCtx,
 	args: { acceptedCommitId: Id<"acceptedCommits"> },
 ) {
+	const operatorId = await requireCurrentOperatorId(ctx);
 	const accepted = await ctx.db.get("acceptedCommits", args.acceptedCommitId);
 
 	if (!accepted) {
 		throwCaptionError("commit_not_found", "Accepted commit not found");
 	}
-
-	const operatorId = await requireCurrentOperatorId(ctx);
 
 	const session = await getAvailableOwnedSession(
 		ctx,
