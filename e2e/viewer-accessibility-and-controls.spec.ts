@@ -29,7 +29,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			'section[aria-label="Live captions"]',
 		);
 
-		// Deliver two commits and seal the broadcast cleanly.
 		await operatorControls.getByRole("button", { name: /Go live/i }).click();
 		await scribe.waitForConnection();
 		await expect(
@@ -52,7 +51,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			operatorControls.getByText("BROADCAST // STANDBY"),
 		).toBeVisible();
 
-		// 1. Mobile viewer: language switching, text size scaling, high contrast, and persistence.
 		const { page: mobileViewer } = await openViewerSurface({
 			viewport: { width: 390, height: 844 },
 		});
@@ -68,10 +66,8 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			Number.parseFloat(window.getComputedStyle(node).fontSize),
 		);
 
-		// Open Caption settings drawer (hydration-safe).
 		const settingsSheet = await openViewerSettingsSheet(mobileViewer);
 
-		// Switch primary language to Japanese.
 		await settingsSheet
 			.locator("[data-viewer-lang-btn]", { hasText: "日本語" })
 			.click();
@@ -79,7 +75,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			mobileViewer.getByText("[JA] Clear typography improves comprehension."),
 		).toBeVisible();
 
-		// Switch primary language to Chinese.
 		await settingsSheet
 			.locator("[data-viewer-lang-btn]", { hasText: "中文" })
 			.click();
@@ -87,7 +82,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			mobileViewer.getByText("[ZH] Clear typography improves comprehension."),
 		).toBeVisible();
 
-		// Scale text size to Extra large and assert computed font-size grows.
 		await mobileViewer.getByRole("radio", { name: "Extra large text" }).click();
 
 		const largeFontSize = await captionLine.evaluate((node) =>
@@ -96,7 +90,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 
 		expect(largeFontSize).toBeGreaterThan(defaultFontSize * 1.25);
 
-		// Toggle High contrast mode and assert class + WCAG pure black-on-white computed colors.
 		await mobileViewer.getByRole("switch", { name: /High contrast/i }).click();
 
 		const viewerMain = mobileViewer.locator("main.viewer-light");
@@ -118,7 +111,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 		expect(contrastColors.foreground).toBe("rgb(0, 0, 0)");
 		expect(contrastColors.captionColor).toBe("rgb(0, 0, 0)");
 
-		// Reload and verify language, text scale, and high contrast all persist via localStorage.
 		await mobileViewer.reload();
 		await expect(
 			mobileViewer.getByText("[ZH] Clear typography improves comprehension."),
@@ -136,7 +128,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 
 		expect(persistedFontSize).toBeCloseTo(largeFontSize, 1);
 
-		// 2. Desktop wide viewer: side-by-side dual-language mode & independent column switching.
 		const { page: desktopViewer } = await openViewerSurface({
 			viewport: { width: 1280, height: 800 },
 		});
@@ -166,7 +157,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			"[JA] Clear typography improves comprehension.",
 		);
 
-		// Switch right column from Japanese to Chinese via Caption settings.
 		const desktopSheet = await openViewerSettingsSheet(desktopViewer);
 
 		await desktopSheet
@@ -225,7 +215,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 			}),
 		).toBeVisible();
 
-		// Viewer: media query active and newest animated CaptionLine disables CSS animation.
 		const viewerMotion = await viewerPage.evaluate(() => {
 			const prefersReduced = window.matchMedia(
 				"(prefers-reduced-motion: reduce)",
@@ -243,7 +232,6 @@ test.describe("Viewer language switching, readability controls, and reduced moti
 		expect(viewerMotion.prefersReduced).toBe(true);
 		expect(viewerMotion.animationName).toBe("none");
 
-		// Operator: media query active, CaptionLine animation disabled, and broadcast rail transition disabled.
 		const operatorMotion = await operatorPage.evaluate(() => {
 			const prefersReduced = window.matchMedia(
 				"(prefers-reduced-motion: reduce)",

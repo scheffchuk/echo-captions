@@ -153,7 +153,6 @@ function readBearerToken(req: IncomingMessage): string | null {
 }
 
 function parseJsonObject(raw: string): JsonObject {
-	// SAFETY: JSON.parse output conforms to JSONValue for valid JSON payloads.
 	const parsed = JSON.parse(raw) as JSONValue;
 
 	return isJsonObject(parsed) ? parsed : {};
@@ -261,10 +260,7 @@ export async function startMockConvexServer(
 				},
 			};
 		} catch (caught) {
-			const formatted = formatErrorPayload(
-				// SAFETY: caught runtime errors in query execution are Error instances.
-				toErrorInstance(caught as Error),
-			);
+			const formatted = formatErrorPayload(toErrorInstance(caught as Error));
 
 			const errorData =
 				formatted.data !== undefined ? convexToJson(formatted.data) : undefined;
@@ -525,7 +521,6 @@ export async function startMockConvexServer(
 					broadcastAllQueries(mutationTs, client);
 				} catch (caught) {
 					const formatted = formatErrorPayload(
-						// SAFETY: caught runtime errors in mutation execution are Error instances.
 						toErrorInstance(caught as Error),
 					);
 
@@ -577,7 +572,6 @@ export async function startMockConvexServer(
 					broadcastAllQueries(nextTs());
 				} catch (caught) {
 					const formatted = formatErrorPayload(
-						// SAFETY: caught runtime errors in action execution are Error instances.
 						toErrorInstance(caught as Error),
 					);
 
@@ -632,7 +626,6 @@ export async function startMockConvexServer(
 			}
 
 			if (req.method === "GET" && url.pathname === "/__e2e/inspect") {
-				// SAFETY: inspect() returns plain JSON-serializable state snapshot.
 				const snapshot = state.inspect() as JSONValue;
 				writeJson(res, 200, { ok: true, state: snapshot });
 
@@ -759,7 +752,6 @@ export async function startMockConvexServer(
 					});
 				} catch (caught) {
 					const formatted = formatErrorPayload(
-						// SAFETY: caught runtime errors in HTTP API execution are Error instances.
 						toErrorInstance(caught as Error),
 					);
 
@@ -805,9 +797,7 @@ export async function startMockConvexServer(
 			try {
 				const parsed = parseJsonObject(rawDataToString(raw));
 				handleClientMessage(client, parsed);
-			} catch {
-				// Ignore malformed frames in test server
-			}
+			} catch {}
 		});
 
 		ws.on("close", () => {

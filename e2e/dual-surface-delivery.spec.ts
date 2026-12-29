@@ -23,7 +23,6 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 			additionalLanguages: ["Japanese", "Chinese"],
 		});
 
-		// Open two isolated unauthenticated audience viewers: phone (390px) and desktop display (1280px).
 		const { page: mobileViewer } = await openViewerSurface({
 			viewport: { width: 390, height: 844 },
 		});
@@ -35,14 +34,12 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 		await mobileViewer.goto(`/view/${slug}`);
 		await desktopViewer.goto(`/view/${slug}`);
 
-		// Both viewers start in waiting state before operator goes live.
 		await expect(mobileViewer.getByText("NOT STARTED")).toBeVisible();
 		await expect(
 			mobileViewer.getByText("Captions start when the speaker goes live."),
 		).toBeVisible();
 		await expect(desktopViewer.getByText("NOT STARTED")).toBeVisible();
 
-		// Mobile viewer picks Japanese while waiting; desktop viewer enables side-by-side display.
 		await selectWaitingViewerLanguage(mobileViewer, "日本語");
 
 		const operatorControls = operatorPage.getByRole("complementary", {
@@ -53,7 +50,6 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 			'section[aria-label="Live captions"]',
 		);
 
-		// Operator goes live -> both viewers transition to LIVE in real time without reloading.
 		await operatorControls.getByRole("button", { name: /Go live/i }).click();
 		await scribe.waitForConnection();
 		await expect(
@@ -63,13 +59,11 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 		await expect(mobileViewer.getByText(/^LIVE\b/)).toBeVisible();
 		await expect(desktopViewer.getByText(/^LIVE\b/)).toBeVisible();
 
-		// Enable side-by-side display mode on desktop viewer.
 		await desktopViewer.getByRole("button", { name: /side by side/i }).click();
 		await expect(
 			desktopViewer.getByRole("button", { name: /side by side/i }),
 		).toHaveAttribute("aria-pressed", "true");
 
-		// Partials stay on Operator only and are never published to Audience Viewers.
 		scribe.emitPartial("Interim unspoken draft line");
 		await expect(
 			operatorCaptions.getByText("Interim unspoken draft line"),
@@ -81,7 +75,6 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 			desktopViewer.getByText("Interim unspoken draft line"),
 		).toHaveCount(0);
 
-		// Emit 4 commits sequentially and verify exact ordering with zero drops or duplicates.
 		const utterances = [
 			"First utterance establishes context.",
 			"Second utterance explains the architecture.",
@@ -93,7 +86,6 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 			scribe.emitCommit(utterance, "en");
 		}
 
-		// Wait for the final commit to arrive on both viewers.
 		await expect(
 			mobileViewer.getByText(`[JA] ${utterances[3]}`, { exact: true }),
 		).toBeVisible();
@@ -104,14 +96,12 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 			desktopViewer.getByText(`[JA] ${utterances[3]}`, { exact: true }),
 		).toBeVisible();
 
-		// Verify exact top-to-bottom chronological ordering on mobile viewer (Japanese).
 		const mobileRows = await mobileViewer
 			.locator("[data-caption-id] p")
 			.allTextContents();
 
 		expect(mobileRows).toEqual(utterances.map((line) => `[JA] ${line}`));
 
-		// Verify exact ordering in both columns on desktop side-by-side viewer.
 		const desktopBays = desktopViewer.locator("[data-caption-bay]");
 		await expect(desktopBays).toHaveCount(2);
 
@@ -128,7 +118,6 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 		expect(leftColumnLines).toEqual([...utterances]);
 		expect(rightColumnLines).toEqual(utterances.map((line) => `[JA] ${line}`));
 
-		// Verify SECURITY.md public boundary: getBySlug never leaks ownerId or operator internals.
 		const publicSession = await backend.callPublicQuery("sessions:getBySlug", {
 			slug,
 		});
@@ -138,7 +127,6 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 		expect(publicSession.value && "ownerId" in publicSession.value).toBe(false);
 		expect(publicSession.value?.isLive).toBe(true);
 
-		// Operator stops broadcast -> viewers transition cleanly to PAUSED while keeping all captions.
 		await operatorControls
 			.getByRole("button", { name: /Stop broadcast/i })
 			.click();
@@ -160,11 +148,9 @@ test.describe("Dual-surface Operator -> Audience Viewer real-time delivery", () 
 			utterances.map((line) => `[JA] ${line}`),
 		);
 
-		// Verify unauthenticated viewer context cannot access /broadcast/$slug directly.
 		await desktopViewer.goto(`/broadcast/${slug}`);
 		await expect(desktopViewer).toHaveURL(/\/login\?redirect=/);
 
-		// Verify non-existent viewer slug and legacy /display/$slug route render clean fallbacks.
 		await desktopViewer.goto("/view/nonexistent-event-slug");
 		await expect(
 			desktopViewer.getByText(/doesn’t exist|not found/i),

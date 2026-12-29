@@ -1476,7 +1476,6 @@ export class MockConvexState {
 				const session = this.getAvailableOwnedSession(sessionId, ownerId);
 				const rawConfig = args.speechConfig;
 
-				// SAFETY: resolveSessionSpeechConfig validates and falls back per field.
 				const partialSpeechConfig = isConvexObject(rawConfig)
 					? (rawConfig as Partial<SessionSpeechConfig>)
 					: undefined;

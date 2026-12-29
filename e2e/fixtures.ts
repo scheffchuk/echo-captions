@@ -30,7 +30,6 @@ type E2EFixtures = {
 };
 
 async function stubExternalAssets(context: BrowserContext): Promise<void> {
-	// Keep E2E offline-deterministic without modifying app source.
 	await context.route(/^https:\/\/fonts\.googleapis\.com\/.*/, (route) =>
 		route.fulfill({
 			status: 200,
@@ -169,7 +168,6 @@ export const test = base.extend<E2EFixtures>({
 		const contexts: BrowserContext[] = [];
 
 		await use(async (options) => {
-			// Isolated unauthenticated context — zero shared tokens or storage with operator.
 			const context = await createSurfaceContext(browser, {
 				viewport: options?.viewport ?? { width: 390, height: 844 },
 				reducedMotion: options?.reducedMotion,
@@ -234,7 +232,6 @@ export async function createEventAndEnterBroadcast(
 
 	await page.getByRole("button", { name: "Create event" }).click();
 
-	// Share audience dialog appears after creation with a Continue button to /broadcast/$slug.
 	const continueButton = page.getByRole("button", {
 		name: "Go to broadcast",
 	});
@@ -262,7 +259,6 @@ export async function selectWaitingViewerLanguage(
 
 	await expect(button).toBeVisible();
 
-	// SSR renders the waiting stage immediately; retry click until hydrated state reflects selection.
 	await expect(async () => {
 		if ((await button.getAttribute("aria-pressed")) !== "true") {
 			await button.click();
@@ -279,7 +275,6 @@ export async function openViewerSettingsSheet(page: Page) {
 	const sheet = page.locator("[data-viewer-sheet]");
 	await expect(trigger).toBeVisible();
 
-	// SSR renders the bottom key immediately; retry click until hydrated state opens the drawer.
 	await expect(async () => {
 		if (!(await sheet.isVisible())) {
 			await trigger.click();

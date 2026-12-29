@@ -13,12 +13,10 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 	}) => {
 		const { page } = await openOperatorSurface();
 
-		// Unauthenticated navigation to protected routes redirects to /login with return target.
 		await page.goto("/broadcast/protected-talk");
 		await expect(page).toHaveURL(/\/login\?redirect=/);
 		await expect(page.getByText("Operator setup")).toBeVisible();
 
-		// Unauthenticated action call to Scribe token endpoint is rejected per SECURITY.md.
 		const unauthTokenResult = await backend.callPublicAction(
 			"scribe:getScribeToken",
 			{},
@@ -27,7 +25,6 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 		expect(unauthTokenResult.status).toBe("error");
 		expect(unauthTokenResult.errorData?.code).toBe("not_authenticated");
 
-		// First operator account creation succeeds and lands on the protected route or dashboard.
 		await page.getByLabel("Email").fill("host@echo.example");
 
 		await page
@@ -37,11 +34,9 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 		await page.getByRole("button", { name: "Create account" }).click();
 		await expect(page).toHaveURL(/\/broadcast\/protected-talk$/);
 
-		// Navigate to dashboard and sign out.
 		await page.goto("/");
 		await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
 
-		// Signup gate is now locked after the first account is created.
 		const accountState = await backend.callPublicQuery(
 			"users:accountState",
 			{},
@@ -61,7 +56,6 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 			0,
 		);
 
-		// Invalid password displays error without signing in (Convex client logs rejected action).
 		allowConsoleErrorPattern(/\[CONVEX A\(auth:signIn\)\] Invalid credentials/);
 		await page.getByLabel("Email").fill("host@echo.example");
 		await page.getByLabel("Password", { exact: true }).fill("wrong-password-1");
@@ -70,7 +64,6 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 			page.getByText("That email or password wasn’t recognized."),
 		).toBeVisible();
 
-		// Valid sign-in restores dashboard access.
 		await page
 			.getByLabel("Password", { exact: true })
 			.fill("host-password-123");
@@ -105,15 +98,12 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 
 		const captionsRegion = page.locator('section[aria-label="Live captions"]');
 
-		// Broadcast status LCD transitions to LIVE and microphone locks while live.
 		await expect(controls.getByText("BROADCAST // ON AIR")).toBeVisible();
 		await expect(controls.getByText("locked while live")).toBeVisible();
 
-		// Partial transcript renders on operator surface before commit.
 		scribe.emitPartial("Welcome everyone to");
 		await expect(captionsRegion.getByText("Welcome everyone to")).toBeVisible();
 
-		// Committed utterance becomes a stored translated Segment.
 		scribe.emitCommit("Welcome everyone to Echo Captions.", "en");
 		await expect(
 			captionsRegion.getByText("Welcome everyone to Echo Captions.", {
@@ -121,7 +111,6 @@ test.describe("Operator onboarding, auth boundaries, and live broadcast", () => 
 			}),
 		).toBeVisible();
 
-		// Stop broadcast via confirmation dialog and verify clean seal.
 		await controls.getByRole("button", { name: /Stop broadcast/i }).click();
 		await expect(page.getByText("Stop broadcasting?")).toBeVisible();
 		await page.getByRole("button", { name: "Stop", exact: true }).click();

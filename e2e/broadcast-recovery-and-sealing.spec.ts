@@ -35,7 +35,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			'section[aria-label="Live captions"]',
 		);
 
-		// Start Broadcast #1 and deliver commit #1.
 		await operatorControls.getByRole("button", { name: /Go live/i }).click();
 		await scribe.waitForConnection();
 		await expect(
@@ -47,16 +46,12 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			viewerPage.getByText("[JA] Before network interruption."),
 		).toBeVisible();
 
-		// Simulate broadcaster loss: server expires heartbeat -> lost, and Scribe socket drops.
-		// When the client's unexpected-disconnect handler attempts stop() on an already-lost broadcast,
-		// the server rejects it to preserve the Lost Broadcast for Resume/Abandon.
 		allowConsoleErrorPattern(
 			/\[CONVEX M\(broadcasts:stop\)\] Resume or abandon the Lost Broadcast before stopping it/,
 		);
 		await backend.markBroadcastLost(slug);
 		scribe.simulateUnexpectedDrop(1006, "Simulated network outage");
 
-		// Operator sees Lost Broadcast alert & LCD; Viewer transitions out of LIVE while keeping commit #1.
 		await expect(operatorControls.getByText("BROADCAST // LOST")).toBeVisible();
 		await expect(
 			operatorCaptions.getByText("Broadcast connection lost"),
@@ -66,7 +61,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			viewerPage.getByText("[JA] Before network interruption."),
 		).toBeVisible();
 
-		// Operator resumes the SAME Lost Broadcast (sequence 1, ordinal continues at 2).
 		await operatorCaptions
 			.getByRole("button", { name: "Resume", exact: true })
 			.click();
@@ -80,13 +74,11 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 		).toHaveCount(0);
 		await expect(viewerPage.getByText(/^LIVE\b/)).toBeVisible();
 
-		// Deliver commit #2 immediately.
 		scribe.emitCommit("Resumed on the same broadcast.", "en");
 		await expect(
 			viewerPage.getByText("[JA] Resumed on the same broadcast."),
 		).toBeVisible();
 
-		// Hold translations so commit #3 stays in-flight when Operator clicks Stop.
 		await backend.setTranslationMode("hold");
 		scribe.emitCommit("Final sentence still translating.", "en");
 		await expect(
@@ -95,7 +87,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 				.first(),
 		).toBeVisible();
 
-		// Operator stops while commit #3 is draining -> broadcast enters stopping/FINISHING state.
 		await operatorControls
 			.getByRole("button", { name: /Stop broadcast/i })
 			.click();
@@ -118,7 +109,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 		expect(midDrainState.broadcasts[0]?.finalCommitOrdinal).toBe(3);
 		expect(midDrainState.broadcasts[0]?.pendingCommitCount).toBe(1);
 
-		// Release the held translation -> commit #3 publishes and broadcast seals cleanly!
 		const released = await backend.releaseTranslations();
 		expect(released).toBe(1);
 
@@ -130,7 +120,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 		).toBeVisible();
 		await expect(viewerPage.getByText("PAUSED")).toBeVisible();
 
-		// Verify exact order, zero drops, zero duplicates on both Viewer and backend state.
 		const viewerLines = await viewerPage
 			.locator("[data-caption-id] p")
 			.allTextContents();
@@ -180,7 +169,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			'section[aria-label="Live captions"]',
 		);
 
-		// Broadcast #1 starts and delivers commit #1.
 		await operatorControls.getByRole("button", { name: /Go live/i }).click();
 		await scribe.waitForConnection();
 		await expect(
@@ -191,7 +179,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			viewerPage.getByText("[JA] First broadcast commit."),
 		).toBeVisible();
 
-		// Simulate lost broadcast.
 		allowConsoleErrorPattern(
 			/\[CONVEX M\(broadcasts:stop\)\] Resume or abandon the Lost Broadcast before stopping it/,
 		);
@@ -199,7 +186,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 		scribe.simulateUnexpectedDrop(1006, "Tab closed abruptly");
 		await expect(operatorControls.getByText("BROADCAST // LOST")).toBeVisible();
 
-		// Operator explicitly abandons the unknown tail via confirmation dialog.
 		await operatorCaptions
 			.getByRole("button", { name: "Abandon tail", exact: true })
 			.click();
@@ -216,7 +202,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			operatorControls.getByText("BROADCAST // STANDBY"),
 		).toBeVisible();
 
-		// Operator can now start Broadcast #2 cleanly.
 		const goLiveButton = operatorControls.getByRole("button", {
 			name: /Go live/i,
 		});
@@ -233,7 +218,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			viewerPage.getByText("[JA] Second broadcast commit."),
 		).toBeVisible();
 
-		// Stop Broadcast #2 cleanly.
 		await operatorControls
 			.getByRole("button", { name: /Stop broadcast/i })
 			.click();
@@ -244,7 +228,6 @@ test.describe("Broadcast interruption, Lost Broadcast recovery, and drain-before
 			operatorControls.getByText("BROADCAST // STANDBY"),
 		).toBeVisible();
 
-		// Verify both broadcasts sealed cleanly and captions stayed ordered without duplicates.
 		const viewerLines = await viewerPage
 			.locator("[data-caption-id] p")
 			.allTextContents();

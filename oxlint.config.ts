@@ -219,6 +219,7 @@ export default defineConfig({
 		},
 		{
 			files: [
+				"e2e/**",
 				"tests/**",
 				"test/**",
 				"**/*.test.{ts,tsx}",

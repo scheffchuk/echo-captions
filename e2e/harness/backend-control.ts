@@ -100,7 +100,6 @@ export class E2EBackendControl {
 
 	async markBroadcastLost(slug: string): Promise<void> {
 		const response = await postControl("/__e2e/mark-broadcast-lost", { slug });
-		// SAFETY: /__e2e/mark-broadcast-lost returns a JSON object with ok boolean.
 		const body = (await response.json()) as { ok: boolean };
 
 		if (!body.ok) {
@@ -114,7 +113,6 @@ export class E2EBackendControl {
 
 	async releaseTranslations(): Promise<number> {
 		const response = await postControl("/__e2e/release-translations");
-		// SAFETY: /__e2e/release-translations returns { ok, released }.
 		const body = (await response.json()) as { ok: boolean; released: number };
 
 		return body.released;
@@ -129,7 +127,6 @@ export class E2EBackendControl {
 			translationMappings,
 		});
 
-		// SAFETY: /__e2e/bump-glossary-revision returns { ok, revisionId }.
 		const body = (await response.json()) as {
 			ok: boolean;
 			revisionId: string;
@@ -147,7 +144,6 @@ export class E2EBackendControl {
 			);
 		}
 
-		// SAFETY: /__e2e/inspect returns { ok, state } matching InspectedState.
 		const body = (await response.json()) as {
 			ok: boolean;
 			state: InspectedState;
@@ -174,7 +170,6 @@ export class E2EBackendControl {
 			}),
 		});
 
-		// SAFETY: Convex HTTP query response schema.
 		return (await response.json()) as {
 			status: "success" | "error";
 			value?: Record<string, string | number | boolean | null | string[]>;
@@ -200,7 +195,6 @@ export class E2EBackendControl {
 			}),
 		});
 
-		// SAFETY: Convex HTTP action response schema.
 		return (await response.json()) as {
 			status: "success" | "error";
 			errorMessage?: string;

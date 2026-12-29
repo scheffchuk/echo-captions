@@ -11,7 +11,6 @@ const CONVEX_URL = `http://127.0.0.1:${CONVEX_PORT}`;
 export default defineConfig({
 	testDir: "./e2e",
 	testMatch: "**/*.spec.ts",
-	// Tests share a single deterministic local mock Convex server reset per test.
 	fullyParallel: false,
 	workers: 1,
 	forbidOnly: Boolean(process.env.CI),

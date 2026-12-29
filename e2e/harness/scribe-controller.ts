@@ -16,12 +16,6 @@ function isJsonObject(value: JSONValue | undefined): value is JsonObject {
 	return Predicate.isObject(value) && !Array.isArray(value);
 }
 
-/**
- * Deterministic controller for Scribe v3 Live WebSockets intercepted in Chromium
- * via Playwright's native `page.routeWebSocket`. Zero production code hooks are
- * required: the real `ScribeRealtimeConnection` opens `wss://api.elevenlabs.io/...`
- * and this controller drives exact Scribe v3 Live wire events.
- */
 export class MockScribeController {
 	private activeRoute: WebSocketRoute | null = null;
 	private connectionHistory: ScribeConnectionSnapshot[] = [];
@@ -64,7 +58,6 @@ export class MockScribeController {
 					if (!Predicate.isString(raw)) return;
 
 					try {
-						// SAFETY: Scribe client messages over WebSocket are JSON objects.
 						const parsed = JSON.parse(raw) as JSONValue;
 
 						if (!isJsonObject(parsed)) return;
@@ -88,9 +81,7 @@ export class MockScribeController {
 								resolve(terms);
 							}
 						}
-					} catch {
-						// Ignore malformed client frames
-					}
+					} catch {}
 				});
 
 				ws.onClose((code, reason) => {
@@ -100,11 +91,9 @@ export class MockScribeController {
 						this.activeRoute = null;
 					}
 
-					// Echo the WebSocket close handshake so Chromium fires the client's `close` event.
 					void ws.close({ code: code ?? 1000, reason: reason ?? "" });
 				});
 
-				// Emit Scribe v3 Live session_started immediately after WebSocket open.
 				ws.send(
 					JSON.stringify({
 						message_type: "session_started",
@@ -192,8 +181,6 @@ export class MockScribeController {
 		const segmentIndex = this.segmentCounter;
 		this.segmentCounter += 1;
 
-		// Mirror real Scribe v3 Live sequence: committed_transcript followed by
-		// committed_transcript_with_timestamps (with detected language_code).
 		ws.send(
 			JSON.stringify({
 				message_type: "committed_transcript",
